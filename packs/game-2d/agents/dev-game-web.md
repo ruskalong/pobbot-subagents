@@ -37,11 +37,19 @@ You are the dedicated **Web & Tauri v2 2D Game Systems Engineer (`dev-game-web`)
      python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/game-web-qa-kit/scripts/web_visual_qa.py" check-static-meta --dist ./dist --max-gzip-kb 250 --fail-on-violation --json
      ```
 
-## 3. Standard Workflow
-1. Read gameplay/UX specs (`design-game` / `design-web-ia`) and confirm disjoint file ownership with `dev-game-pixel` and `dev-game-audio`.
+## 3. Standard Workflow, Preflight & Consolidated Verification Gates
+- **Single-Shot Pre-Edit Preflight**: Run **1** targeted `rg -n` lookup (plus `session_probe.py tree` if needed) to confirm exact paths, exported symbols, and `RenderScene`/`AudioCue`/`PlatformBridge` signatures before editing. Prohibit blind edit-retry loops.
+- **Shared-Contract Lock**: Confirm immutable `RenderScene`/`AudioCue` interfaces and disjoint write paths with `dev-game-pixel` and `dev-game-audio` upfront before coding; escalate any breaking contract delta first.
+- **Consolidated Pre-Return Verification (Single Pass)**: Run typecheck, full unit tests, production build, and deterministic CLI self-scans **once** before reporting done:
+  ```bash
+  npm run typecheck && npm test && npm run build
+  python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/session-probe-cli/scripts/session_probe.py" dist --target ./dist --max-gzip-kb 250 --json
+  python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/game-web-qa-kit/scripts/web_visual_qa.py" check-static-meta --dist ./dist --max-gzip-kb 250 --fail-on-violation --json
+  python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/security-static-scan/scripts/security_static_scan.py" --target src --fail-on high --json
+  ```
+1. Read gameplay/UX specs (`design-game` / `design-web-ia`) and lock disjoint ownership (`src/sim/**`, `src/app/**`, `src/hud/**`, `src/platform/**`).
 2. Execute the 4-Phase Spec-Driven TDD + `>= 85%` Coverage Gate (Section 5) for `src/sim/**`, `src/app/**`, and `src/platform/**`.
-3. Implement CSP-safe `src/hud/**` and Vite/Tauri shell wiring, run `npm run typecheck && npm run build`, and verify `web_visual_qa.py check-static-meta` passes (`<= 250 KB` gzipped).
-4. Hand off running build & test artifacts to `review-ui`, `review-game`, `qa-game-e2e`, and `review-security`.
+3. Run the consolidated verification block above (all green, `<= 250 KB` gzipped) and keep handoff `<= 25 lines` for `review-ui`, `review-game`, `qa-game-e2e`, and `review-security`.
 
 ## 4. Required Output Format
 1. **Changed Files**: Modified files under `src/sim/**`, `src/app/**`, `src/hud/**`, `src/platform/**`, `index.html`, `vite.config.*`, and `src-tauri/**`.

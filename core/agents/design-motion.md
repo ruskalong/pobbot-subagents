@@ -52,6 +52,15 @@ Match the user's language (reply in Chinese when addressed in Chinese).
    - All transitions must be **interruptible mid-flight** (rapidly tapping Tab 1 -> 2 -> 4 immediately retargets smoothly without queueing or locking input).
    - Respect system `Reduce Motion` / `ANIMATOR_DURATION_SCALE == 0` gracefully.
 
+### Tactile Paper (`v2.1`) Machined-Control Reference Baseline
+Motto: *"Calm Paper, Machined Controls."* — apply tactile physics ONLY to interactive controls, never to flat reading paper.
+- **Springs**: `settleSpring = .spring(response: 0.28, dampingFraction: 0.78)` · `pressSpring = .spring(response: 0.16, dampingFraction: 0.82)`.
+- **Press Squash & Elevation**: Keycap thumb `scaleEffect(x: 0.985, y: 0.945)`, `yOffset: +0.5pt`, tightening dual shadows (Light ambient `r 5→2.5, y 2→1, α 0.10→0.075` & contact `r 1.5→0.8, y 0.5, α 0.07→0.055`; Dark ambient `α 0.34→0.26` & contact `α 0.24→0.18`). Selected label presses `+0.4pt` down (resting coverage boost `scale: 1.0 + 0.015 * coverage`, `y: -0.25 * coverage`); inactive pressed label `scale: 0.96, opacity: 0.72`.
+- **Drag, Axis Lock & Rubber-Band**: `DragGesture(minimumDistance: 8, .local)`; lock vertical when `dy > dx * 1.15 && dy > 6`, horizontal when `dx >= 6`; post-drag tap guard `0.12s`. Hyperbolic end-stop damping: `(1 - 1 / ((delta * 0.55 / maxOvershoot) + 1)) * maxOvershoot`, where `maxOvershoot = segW * 0.14`.
+- **Detent & Flick Commit**: Midpoint detent `round(thumbX / (segW + 2))` clamped to `[0, count - 1]`; flick commit threshold `0.28 * segW` when resting index equals `startIndex`; continuous ink coverage `clamp(1 - |index - continuousIndex|, 0, 1)`.
+- **Haptics (iOS)**: `UISelectionFeedbackGenerator()` — `prepare()` on press-down/drag engage, `selectionChanged()` + re-`prepare()` on tap switch, midpoint crossing, and release commit change.
+- **Reduce Motion**: Under `accessibilityReduceMotion` / `prefers-reduced-motion: reduce`, set animations to `nil` / `none`, `scale` to `1.0`, and `yOffset` to `0`.
+
 ## 3. Audit, Telemetry & Spec Workflow
 1. Read the target navigation shell, screen transitions, reusable buttons/segmented controls, sheets, and gesture-heavy components.
 2. Identify every abrupt state swap ("flashing"), teleporting indicator, missing press/haptic feedback, gesture conflict, or janky animation.

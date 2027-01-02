@@ -39,10 +39,17 @@ Top-level keys:
 SCRIPT="${POBBOT_ATOMS_DIR:-.}/core/skills/telemetry-schema-kit/scripts/audit_telemetry_schema.py"
 
 # Validate telemetry schema rules and exit 2 on violations
-python3 "$SCRIPT" validate-schema --schema /path/to/telemetry_schema.json --fail-on-violation --json
+python3 "$SCRIPT" validate-schema --schema /path/to/telemetry_schema.json --require-device-dims --fail-on-violation --json
 
-# Check code-to-schema event parity and cookie/credential leaks
-python3 "$SCRIPT" check-parity --schema /path/to/telemetry_schema.json --src /path/to/src --fail-on-violation --json
+# Validate schema plus JSON/JSONL sample events for required device dimensions
+python3 "$SCRIPT" validate-schema --schema /path/to/telemetry_schema.json --samples /path/to/samples.jsonl --require-device-dims --fail-on-violation --json
+
+# Check code-to-schema event parity, device dims, timeout lockouts, and cookie/credential leaks
+python3 "$SCRIPT" check-parity --schema /path/to/telemetry_schema.json --src /path/to/src --require-device-dims --check-timeout-lockout /path/to/src --fail-on-violation --json
+
+# Static scan for permanent unsupported/hostUnsupported=true latches in transient timeout handlers
+python3 "$SCRIPT" check-timeout-lockout --src /path/to/src --fail-on-violation --json
+python3 "$SCRIPT" --check-timeout-lockout /path/to/src --fail-on-violation --json
 ```
 
 ### Exit Codes
@@ -66,16 +73,18 @@ python3 "$SCRIPT" check-parity --schema /path/to/telemetry_schema.json --src /pa
 | `invalid_horizon` / `invalid_intent` | `P1` | Invalid `horizon` or `intent` enum value. |
 | `vanity_event_trigger` | `P1` | Missing, too-short, or placeholder `decision_trigger`. |
 | `invalid_allowed_meta_keys` / `invalid_max_meta_bytes` / `invalid_rate_cap` | `P1` | Invalid metadata schema or rate cap definition. |
+| `missing_device_dim` / `missing_sample_device_dim` | `P1` | Missing `device_model`, `os_version`, `app_build`, or `screen_class` when `--require-device-dims` is enabled. |
 | `privacy_bot_filter` | `P2` | Optional `bot_filter` explicitly set to non-`true`. |
 
-### `check-parity`
+### `check-parity` & `check-timeout-lockout`
 
-Scans `.js`, `.ts`, `.tsx`, and `.mjs` files (skipping comments and common vendor/build directories) for `trackEvent(...)`, `trackItemClick(...)`, `data-track="..."`, `event_type: "..."`, and `e: "..."`.
+Scans `.js`, `.ts`, `.tsx`, and `.mjs` files (and `.swift`, `.kt`, `.py`, `.rs`, `.go` for `--check-timeout-lockout`) while skipping comments and common vendor/build directories.
 
 | Rule | Severity | Description |
 | --- | --- | --- |
 | `cookie_leak` | `P0` | `document.cookie` access detected in source code. |
 | `credentials_include_leak` | `P0` | `credentials: 'include'` (or double-quoted/backtick) detected in source code. |
+| `timeout_permanent_lockout` | `P0` | Permanent `unsupported = true` / `hostUnsupported = true` latched inside a transient network timeout or unguarded catch handler. |
 | `rogue_event` | `P1` | Undocumented event emitted in code but missing from `events[]`. |
 | `unimplemented_event` | `P1` | Spec event declared in `events[]` but never emitted in code. |
 

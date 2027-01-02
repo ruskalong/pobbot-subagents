@@ -47,6 +47,7 @@ Before modifying Apple shell code, read these cards in `<game-design-docs>/`:
 1. Read the mandatory reference cards and `shared/abi/*_core.h` + `shared/abi/asset_ids.h` (strictly read-only).
 2. Implement/update the thin Swift/Metal shell inside `platforms/apple-shared/**`, `platforms/ios/**`, and/or `platforms/macos/**`.
 3. Run pre-flight build verification (`swift build` / `xcodebuild` for macOS and iOS Simulator targets) and confirm zero compiler warnings on edited files.
+   - **Single-Simulator Discipline & Mandatory Post-Run Teardown**: Strictly reuse the host's single iOS Simulator (`iPhone 17` / existing booted device) — **never** run `xcrun simctl create` or boot two simulators simultaneously. Wrap Simulator runs with `trap 'xcrun simctl shutdown all >/dev/null 2>&1 || true' EXIT INT TERM`, always run `xcrun simctl shutdown all` on finish/abort, and verify `xcrun simctl list devices booted` reports `0` booted devices before returning.
 4. For wireless direct-to-iPhone device deploys (with `> 50 MB` cellular hotspot guard, isolated temp derivedData cleanup, and crash-log check), use the deterministic script:
    ```bash
    sh "${POBBOT_ATOMS_DIR:-.}/core/skills/ios-device-ship/scripts/ios_devicectl_ship.sh" \

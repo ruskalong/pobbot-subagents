@@ -127,6 +127,16 @@
         "summary": "Runs offline replays on real local and production data with pre-registered guardrails, shipping only verified gains."
       }
     },
+    "data-audio": {
+      "zh": {
+        "title": "语音/音频训练数据集构建师",
+        "summary": "构建脱敏与金标语音/音频训练数据集：WAV 转码、质量筛选、PII 脱敏、防漂移听审带、JSONL 切分与泄露门禁，不改业务代码或训练模型。"
+      },
+      "en": {
+        "title": "Audio ML Dataset Engineer",
+        "summary": "Builds anonymized, gold-labeled speech/audio ML datasets: 16k/24k WAV, filtering, PII scrub, anti-drift reels, JSONL splits, and leak gates."
+      }
+    },
     "data-biz": {
       "zh": {
         "title": "商业与转化分析师",
@@ -157,6 +167,16 @@
         "summary": "Read-only modeler building TAM/SAM/SOM, unit economics, competitive matrices, and sensitivity tables with explicit formulas."
       }
     },
+    "data-net": {
+      "zh": {
+        "title": "网络与连接排障取证师",
+        "summary": "严格只读诊断 DNS/fake-IP、VPN/utun、代理与直连 TLS/WS 延迟、局域网/Tailscale 连通性及重连风暴日志，不改动代码或网络配置。"
+      },
+      "en": {
+        "title": "Network Forensics Analyst",
+        "summary": "Strictly read-only network & connectivity forensics probing DNS/fake-IP, VPN/utun, proxy vs direct TLS/WS TTFB, LAN/Tailscale, and reconnect log storms."
+      }
+    },
     "data-perf": {
       "zh": {
         "title": "性能与内存剖析师",
@@ -169,12 +189,12 @@
     },
     "data-token": {
       "zh": {
-        "title": "Token 与 Harness 诊断师",
-        "summary": "严格只读审计对话 Token 消耗、前缀缓存命中、子智能体树与用户真实意图对齐度，客观提出 Harness 工程优化建议，不修改代码。"
+        "title": "会话诊断与 Token 审计师",
+        "summary": "严格只读的三层会话诊断原子：先跑 analyze_session_tokens --mode diagnosis，再按 token-harness-audit 六类根因方法论输出 3–5 条可执行中文优化建议，不修改代码。"
       },
       "en": {
-        "title": "Token & Harness Analyst",
-        "summary": "Read-only analyst auditing session token spend, prefix cache hits, subagent trees, and user-intent alignment with objective Harness engineering recommendations."
+        "title": "Session Diagnosis & Token Auditor",
+        "summary": "Strictly read-only 3-layer session auditor running analyze_session_tokens --mode diagnosis and applying the token-harness-audit 6-class methodology to deliver 3–5 actionable proposals; no edits."
       }
     },
     "design-api": {
@@ -487,6 +507,16 @@
         "summary": "Manages Obsidian and Markdown vaults with append-safe edits, wikilink integrity, and hygiene audits; never edits code."
       }
     },
+    "ops-apple": {
+      "zh": {
+        "title": "Apple 全端交付官",
+        "summary": "负责苹果真机 Wi-Fi 直装、热点 >50MB 流量门禁、TestFlight 发版、公证 DMG 分发与分层构建清理，不改业务代码。"
+      },
+      "en": {
+        "title": "Apple Delivery Officer",
+        "summary": "Owns Apple Wi-Fi direct install, >50MB hotspot gate, TestFlight uploads, notarized DMGs, and layered build cleanup."
+      }
+    },
     "ops-aso": {
       "zh": {
         "title": "应用商店增长专员",
@@ -547,6 +577,16 @@
         "summary": "Reads and incrementally updates Docs, Sheets, Bitable, Calendar, Tasks, and Drive with auth preflight and zero leaks."
       }
     },
+    "ops-gpu": {
+      "zh": {
+        "title": "云端 GPU 训练与算力运维师",
+        "summary": "负责 Colab/Drive 云端 GPU 训练执行、热点门禁、自动释放、产物 SHA-256 校验与零会话 FinOps 结案，评估交由 data-ab。"
+      },
+      "en": {
+        "title": "Cloud GPU Training & FinOps Engineer",
+        "summary": "Runs Colab/Drive GPU training with network gating, auto-unassign, SHA-256 artifact checks, and 0-session FinOps closeout; hands eval to data-ab."
+      }
+    },
     "ops-mac": {
       "zh": {
         "title": "macOS 工作站调优官",
@@ -555,6 +595,16 @@
       "en": {
         "title": "macOS Workstation Tuner",
         "summary": "Measures power, swap, and developer caches before safe cleanup with before/after deltas; never runs automatic sudo."
+      }
+    },
+    "ops-promo": {
+      "zh": {
+        "title": "功能宣传素材制作员",
+        "summary": "围绕单个已上线功能制作中英双语 3:4 杂志卡片、1:1 界面实拍与轻量短片，并执行双锁发布门禁。"
+      },
+      "en": {
+        "title": "Feature Promo Producer",
+        "summary": "Produces bilingual 3:4 magazine cards, 1:1 UI proofs, and lightweight single-feature clips with dual-lock publishing."
       }
     },
     "ops-video": {
@@ -605,6 +655,16 @@
       "en": {
         "title": "Rust Formal & Sim QA",
         "summary": "Writes only verification code and scripts to run Clippy, formal proofs, and 500 headless sims without touching prod code."
+      }
+    },
+    "qa-ios-ux": {
+      "zh": {
+        "title": "iOS 体验物理巡检官",
+        "summary": "跨应用只读巡检 iOS 模拟器/真机五大物理定律：几何、动效、文本洁净、零崩溃与对比度。"
+      },
+      "en": {
+        "title": "iOS UX Physics Patrol",
+        "summary": "Read-only cross-app iOS Simulator/device patrol running 5 UI Physics Laws: geometry, motion, text leaks, .ips crashes, and contrast."
       }
     },
     "review-appstore": {

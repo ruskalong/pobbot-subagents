@@ -119,6 +119,9 @@ BANNED_PII_COMPOUND_NAMES = frozenset(
 )
 
 SCANNED_EXTENSIONS = frozenset({".js", ".ts", ".tsx", ".mjs"})
+TIMEOUT_SCANNED_EXTENSIONS = frozenset({".js", ".ts", ".tsx", ".mjs", ".swift", ".kt", ".py", ".rs", ".go"})
+REQUIRED_DEVICE_DIMS = ("device_model", "os_version", "app_build", "screen_class")
+_GLOBAL_DIM_FIELDS = ("common_meta_keys", "global_meta_keys", "required_dimensions", "device_dimensions")
 IGNORED_DIRS = frozenset(
     {
         ".git",
@@ -156,6 +159,32 @@ SHORT_E_RE = re.compile(r"(?:^|[{,\s])e\s*:\s*([\"'])([a-z][a-z0-9_.-]{1,63})\1"
 
 COOKIE_LEAK_RE = re.compile(r"\bdocument\.cookie\b")
 CREDENTIALS_INCLUDE_RE = re.compile(r"\bcredentials\s*:\s*([\"'`])include\1")
+
+UNSUPPORTED_LATCH_RE = re.compile(
+    r"(?:"
+    r"\b(?:(?:this|self|state|store)\.)?"
+    r"(?:hostUnsupported|host_unsupported|isHostUnsupported|is_host_unsupported|"
+    r"unsupported|isUnsupported|is_unsupported|featureUnsupported|feature_unsupported)"
+    r"\s*=\s*(?:true|True)\b|"
+    r"\b(?:setHostUnsupported|setUnsupported|setFeatureUnsupported)\s*\(\s*(?:true|True)\s*\)"
+    r")"
+)
+TRANSIENT_TIMEOUT_RE = re.compile(
+    r"(?:timeout|timedout|timed_out|aborterror|timeouterror|etimedout|econnaborted|"
+    r"econnreset|enetunreach|nsurlerrortimedout|urlerror\.timedout|\.timedout|"
+    r"networkconnectionlost|notconnectedtointernet|deadlineexceeded|sockettimeoutexception|"
+    r"abortsignal\.timeout|cancellationerror|transient)",
+    re.IGNORECASE,
+)
+PERMANENT_UNSUPPORTED_GUARD_RE = re.compile(
+    r"(?:\b(?:404|405|410|501)\b|not_implemented|notimplemented|unsupported_operation|"
+    r"feature_unavailable|feature_unsupported|method_not_allowed|err_unsupported)",
+    re.IGNORECASE,
+)
+BRACE_CATCH_HEADER_RE = re.compile(
+    r"(?:\bcatch\b(?:\s*\([^)]*\)|\s+[^{]+?)?\s*\{|\.catch\s*\([^{]*=>\s*\{|\.catch\s*\(\s*function\s*\([^)]*\)\s*\{)"
+)
+PY_EXCEPT_RE = re.compile(r"^(\s*)except(?:\s+([^:]+))?\s*:")
 
 SEVERITY_RANK = {"P0": 0, "P1": 1, "P2": 2}
 
@@ -271,7 +300,74 @@ def is_valid_rate_cap(value: Any) -> bool:
     return False
 
 
-def validate_schema_doc(schema: dict[str, Any], schema_path: Path) -> dict[str, Any]:
+def _load_sample_events(raw_path: str) -> list[dict[str, Any]]:
+    check_no_traversal(raw_path, "--samples")
+    path = Path(raw_path)
+    text = read_text_safe(path, "--samples")
+    stripped = text.strip()
+    if not stripped:
+        raise InputError(f"Empty sample file '{path}'.")
+    if path.suffix.lower() == ".jsonl":
+        items: list[dict[str, Any]] = []
+        for idx, line in enumerate(text.splitlines(), start=1):
+            s = line.strip()
+            if not s:
+                continue
+            try:
+                obj = json.loads(s)
+            except json.JSONDecodeError as exc:
+                raise InputError(f"Malformed JSONL line {idx} in --samples '{path}': {exc}") from exc
+            if not isinstance(obj, dict):
+                raise InputError(f"Sample line {idx} in '{path}' must be a JSON object.")
+            items.append(obj)
+        return items
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"Malformed JSON in --samples '{path}': {exc}") from exc
+    if isinstance(doc, dict) and isinstance(doc.get("events"), list):
+        doc = doc["events"]
+    if not isinstance(doc, list):
+        raise InputError("--samples JSON must be an array of event objects or {\"events\": [...]}.")
+    for idx, obj in enumerate(doc):
+        if not isinstance(obj, dict):
+            raise InputError(f"Sample entry #{idx} in '{path}' must be a JSON object.")
+    return doc
+
+
+def _extract_global_device_dims(schema: dict[str, Any]) -> set[str]:
+    dims: set[str] = set()
+    for key in _GLOBAL_DIM_FIELDS:
+        val = schema.get(key)
+        if isinstance(val, list):
+            for item in val:
+                if isinstance(item, str) and item.strip():
+                    dims.add(item.strip())
+    return dims
+
+
+def _sample_has_dim(sample: dict[str, Any], dim: str) -> bool:
+    containers: list[dict[str, Any]] = [sample]
+    for nested_key in ("meta", "properties", "context", "device", "dimensions"):
+        sub = sample.get(nested_key)
+        if isinstance(sub, dict):
+            containers.append(sub)
+    for box in containers:
+        val = box.get(dim)
+        if isinstance(val, str) and val.strip():
+            return True
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            return True
+    return False
+
+
+def validate_schema_doc(
+    schema: dict[str, Any],
+    schema_path: Path,
+    *,
+    require_device_dims: bool = False,
+    samples_path: str | None = None,
+) -> dict[str, Any]:
     violations: list[dict[str, Any]] = []
 
     def add(severity: str, rule: str, field: str, message: str, event: str | None = None) -> None:
@@ -284,6 +380,8 @@ def validate_schema_doc(schema: dict[str, Any], schema_path: Path) -> dict[str, 
                 "message": redact_secrets(message),
             }
         )
+
+    global_dims = _extract_global_device_dims(schema)
 
     product = schema.get("product")
     if not isinstance(product, str) or not product.strip():
@@ -439,12 +537,50 @@ def validate_schema_doc(schema: dict[str, Any], schema_path: Path) -> dict[str, 
                     event=ev_name,
                 )
 
+            if require_device_dims:
+                ev_keys: set[str] = set(global_dims)
+                if isinstance(meta_keys, list):
+                    ev_keys.update(k.strip() for k in meta_keys if isinstance(k, str) and k.strip())
+                req_keys = item.get("required_meta_keys")
+                if isinstance(req_keys, list):
+                    ev_keys.update(k.strip() for k in req_keys if isinstance(k, str) and k.strip())
+                missing_dims = [d for d in REQUIRED_DEVICE_DIMS if d not in ev_keys]
+                if missing_dims:
+                    add(
+                        "P1",
+                        "missing_device_dim",
+                        f"{prefix}.allowed_meta_keys",
+                        f"Missing required device dimensions: {', '.join(missing_dims)}.",
+                        event=ev_name,
+                    )
+
+    samples_checked = 0
+    if samples_path is not None:
+        samples = _load_sample_events(samples_path)
+        samples_checked = len(samples)
+        if require_device_dims:
+            for s_idx, sample in enumerate(samples):
+                s_ev = sample.get("event") or sample.get("name") or sample.get("event_type")
+                s_ev_str = str(s_ev) if isinstance(s_ev, str) and s_ev.strip() else None
+                missing_s = [d for d in REQUIRED_DEVICE_DIMS if not _sample_has_dim(sample, d)]
+                if missing_s:
+                    add(
+                        "P1",
+                        "missing_sample_device_dim",
+                        f"samples[{s_idx}]",
+                        f"Sample event missing required device dimensions: {', '.join(missing_s)}.",
+                        event=s_ev_str,
+                    )
+
     violations.sort(key=lambda v: (SEVERITY_RANK.get(v["severity"], 9), v["rule"], v["field"]))
     p0_count = sum(1 for v in violations if v["severity"] == "P0")
     p1_count = sum(1 for v in violations if v["severity"] == "P1")
     p2_count = sum(1 for v in violations if v["severity"] == "P2")
     pii_count = sum(1 for v in violations if v["rule"] == "pii_meta_key")
     vanity_count = sum(1 for v in violations if v["rule"] == "vanity_event_trigger")
+    device_dim_count = sum(
+        1 for v in violations if v["rule"] in ("missing_device_dim", "missing_sample_device_dim")
+    )
 
     return {
         "status": "pass" if not violations else "violation",
@@ -454,6 +590,8 @@ def validate_schema_doc(schema: dict[str, Any], schema_path: Path) -> dict[str, 
         "schema_path": str(schema_path),
         "product": product,
         "product_role": product_role,
+        "require_device_dims": require_device_dims,
+        "samples_checked": samples_checked,
         "summary": {
             "events_total": events_total,
             "violations_count": len(violations),
@@ -463,6 +601,7 @@ def validate_schema_doc(schema: dict[str, Any], schema_path: Path) -> dict[str, 
             "privacy_ok": privacy_ok,
             "pii_violations": pii_count,
             "vanity_violations": vanity_count,
+            "device_dim_violations": device_dim_count,
         },
         "violations": violations,
     }
@@ -544,10 +683,15 @@ def extract_events_from_line(line: str, schema_names: set[str]) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def collect_source_files(src_dir: Path) -> list[Path]:
-    st = ensure_not_symlink(src_dir, "--src")
+def collect_source_files(
+    src_dir: Path,
+    *,
+    extensions: frozenset[str] = SCANNED_EXTENSIONS,
+    label: str = "--src",
+) -> list[Path]:
+    st = ensure_not_symlink(src_dir, label)
     if not stat.S_ISDIR(st.st_mode):
-        raise InputError(f"Expected directory for --src: {src_dir}")
+        raise InputError(f"Expected directory for {label}: {src_dir}")
 
     collected: list[Path] = []
     for root, dirs, files in os.walk(src_dir, followlinks=False):
@@ -563,16 +707,229 @@ def collect_source_files(src_dir: Path) -> list[Path]:
 
         for f in sorted(files):
             f_path = root_path / f
-            if f_path.suffix.lower() not in SCANNED_EXTENSIONS:
+            if f_path.suffix.lower() not in extensions:
                 if os.path.islink(f_path):
-                    raise InputError(f"Symlink is forbidden inside --src: {f_path}")
+                    raise InputError(f"Symlink is forbidden inside {label}: {f_path}")
                 continue
             ensure_not_symlink(f_path, "source file")
             collected.append(f_path)
     return collected
 
 
-def check_parity(schema: dict[str, Any], schema_path: Path, raw_src: str) -> dict[str, Any]:
+def _strip_py_comments_preserve_lines(source: str) -> str:
+    out_lines: list[str] = []
+    for line in source.splitlines():
+        in_q: str | None = None
+        i = 0
+        cut = len(line)
+        while i < len(line):
+            ch = line[i]
+            if in_q:
+                if ch == "\\" and i + 1 < len(line):
+                    i += 2
+                    continue
+                if ch == in_q:
+                    in_q = None
+            else:
+                if ch in ("'", '"'):
+                    in_q = ch
+                elif ch == "#":
+                    cut = i
+                    break
+            i += 1
+        out_lines.append(line[:cut])
+    return "\n".join(out_lines)
+
+
+def _find_brace_block_end(text: str, open_brace_idx: int) -> int:
+    depth = 1
+    i = open_brace_idx + 1
+    n = len(text)
+    in_q: str | None = None
+    while i < n and depth > 0:
+        ch = text[i]
+        if in_q:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == in_q:
+                in_q = None
+        else:
+            if ch in ("'", '"', "`"):
+                in_q = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+        i += 1
+    return i
+
+
+def _enclosing_if_condition(block_prefix: str) -> str:
+    """Return the condition text of the innermost open `if (...)` before the latch, if any."""
+    # Walk braces inside the catch block prefix to find any unclosed `if (...) {`
+    stack: list[tuple[int, str]] = []
+    i = 0
+    n = len(block_prefix)
+    while i < n:
+        ch = block_prefix[i]
+        if ch == "{":
+            # Look backwards for `if (...)` or `else if (...)`
+            hdr_start = max(0, block_prefix.rfind("\n", 0, i - 1) - 160)
+            hdr = block_prefix[hdr_start:i]
+            m_if = re.search(r"\bif\s*\(([^)]{0,240})\)\s*$", hdr, re.DOTALL)
+            if not m_if:
+                m_if = re.search(r"\bif\s+([^{;\n]{1,200})\s*$", hdr)
+            stack.append((i, m_if.group(1) if m_if else ""))
+        elif ch == "}" and stack:
+            stack.pop()
+        i += 1
+    return " ".join(cond for _, cond in stack if cond)
+
+
+def _scan_timeout_lockouts_in_text(rel: str, content: str, is_python: bool) -> list[dict[str, Any]]:
+    cleaned = _strip_py_comments_preserve_lines(content) if is_python else strip_js_comments_preserve_lines(content)
+    orig_lines = content.splitlines()
+    findings: list[dict[str, Any]] = []
+    seen_lines: set[int] = set()
+
+    if is_python:
+        clean_lines = cleaned.splitlines()
+        i = 0
+        while i < len(clean_lines):
+            m_exc = PY_EXCEPT_RE.match(clean_lines[i])
+            if not m_exc:
+                i += 1
+                continue
+            base_indent = len(m_exc.group(1))
+            exc_hdr = m_exc.group(2) or ""
+            hdr_is_transient = bool(TRANSIENT_TIMEOUT_RE.search(exc_hdr))
+            hdr_is_broad = (not exc_hdr.strip()) or bool(
+                re.search(r"\b(?:Exception|BaseException|OSError|IOError)\b", exc_hdr)
+            )
+            j = i + 1
+            block_lines: list[tuple[int, str]] = []
+            while j < len(clean_lines):
+                ln = clean_lines[j]
+                if ln.strip():
+                    cur_indent = len(ln) - len(ln.lstrip(" "))
+                    if cur_indent <= base_indent:
+                        break
+                block_lines.append((j + 1, ln))
+                j += 1
+            for ln_no, ln_txt in block_lines:
+                m_latch = UNSUPPORTED_LATCH_RE.search(ln_txt)
+                if not m_latch or ln_no in seen_lines:
+                    continue
+                prior_ctx = "\n".join(t for num, t in block_lines if num < ln_no)
+                if not hdr_is_transient and PERMANENT_UNSUPPORTED_GUARD_RE.search(prior_ctx):
+                    continue
+                if hdr_is_transient or hdr_is_broad or TRANSIENT_TIMEOUT_RE.search(prior_ctx):
+                    seen_lines.add(ln_no)
+                    orig = orig_lines[ln_no - 1] if ln_no - 1 < len(orig_lines) else ln_txt
+                    findings.append(
+                        {
+                            "severity": "P0",
+                            "rule": "timeout_permanent_lockout",
+                            "event": None,
+                            "file": rel,
+                            "line": ln_no,
+                            "location": f"{rel}:{ln_no}",
+                            "symbol": m_latch.group(0).strip(),
+                            "message": (
+                                "Permanent unsupported flag set inside transient/broad network timeout handler."
+                            ),
+                            "preview": make_preview(orig),
+                        }
+                    )
+            i = j
+        return findings
+
+    for m_catch in BRACE_CATCH_HEADER_RE.finditer(cleaned):
+        header_txt = m_catch.group(0)
+        open_idx = m_catch.end() - 1
+        end_idx = _find_brace_block_end(cleaned, open_idx)
+        body = cleaned[open_idx + 1 : max(open_idx + 1, end_idx - 1)]
+        if not UNSUPPORTED_LATCH_RE.search(body):
+            continue
+        hdr_is_transient = bool(TRANSIENT_TIMEOUT_RE.search(header_txt))
+        pre_window = cleaned[max(0, m_catch.start() - 400) : m_catch.start()]
+        try_has_timeout = bool(TRANSIENT_TIMEOUT_RE.search(pre_window))
+
+        for m_latch in UNSUPPORTED_LATCH_RE.finditer(body):
+            abs_pos = open_idx + 1 + m_latch.start()
+            ln_no = cleaned.count("\n", 0, abs_pos) + 1
+            if ln_no in seen_lines:
+                continue
+            prefix_in_body = body[: m_latch.start()]
+            enclosing_cond = _enclosing_if_condition(prefix_in_body)
+            cond_is_transient = bool(TRANSIENT_TIMEOUT_RE.search(enclosing_cond))
+            cond_is_perm = bool(PERMANENT_UNSUPPORTED_GUARD_RE.search(enclosing_cond))
+
+            if cond_is_perm and not cond_is_transient and not hdr_is_transient:
+                continue
+            if hdr_is_transient or cond_is_transient or try_has_timeout or not cond_is_perm:
+                seen_lines.add(ln_no)
+                orig = orig_lines[ln_no - 1] if ln_no - 1 < len(orig_lines) else ""
+                findings.append(
+                    {
+                        "severity": "P0",
+                        "rule": "timeout_permanent_lockout",
+                        "event": None,
+                        "file": rel,
+                        "line": ln_no,
+                        "location": f"{rel}:{ln_no}",
+                        "symbol": m_latch.group(0).strip(),
+                        "message": (
+                            "Permanent unsupported flag set inside transient/broad network timeout catch handler."
+                        ),
+                        "preview": make_preview(orig),
+                    }
+                )
+    return findings
+
+
+def check_timeout_lockout(raw_src: str) -> dict[str, Any]:
+    check_no_traversal(raw_src, "--check-timeout-lockout")
+    src_dir = Path(raw_src)
+    files = collect_source_files(
+        src_dir,
+        extensions=TIMEOUT_SCANNED_EXTENSIONS,
+        label="--check-timeout-lockout",
+    )
+    violations: list[dict[str, Any]] = []
+    for f_path in files:
+        rel = f_path.relative_to(src_dir).as_posix()
+        content = read_text_safe(f_path, f"source file '{rel}'")
+        violations.extend(
+            _scan_timeout_lockouts_in_text(rel, content, is_python=(f_path.suffix.lower() == ".py"))
+        )
+    violations.sort(key=lambda v: (SEVERITY_RANK.get(v["severity"], 9), v["file"], v["line"]))
+    return {
+        "status": "pass" if not violations else "violation",
+        "command": "check-timeout-lockout",
+        "read_only": True,
+        "mutations": 0,
+        "src_dir": str(src_dir),
+        "summary": {
+            "files_scanned": len(files),
+            "timeout_lockouts_count": len(violations),
+            "violations_count": len(violations),
+            "p0_count": len(violations),
+            "p1_count": 0,
+        },
+        "violations": violations,
+    }
+
+
+def check_parity(
+    schema: dict[str, Any],
+    schema_path: Path,
+    raw_src: str,
+    *,
+    require_device_dims: bool = False,
+    timeout_lockout_dir: str | None = None,
+) -> dict[str, Any]:
     check_no_traversal(raw_src, "--src")
     src_dir = Path(raw_src)
     files = collect_source_files(src_dir)
@@ -631,7 +988,9 @@ def check_parity(schema: dict[str, Any], schema_path: Path, raw_src: str) -> dic
                         "file": rel,
                         "line": line_no,
                         "location": loc,
-                        "message": "Forbidden \"credentials: 'include'\" detected in telemetry scope.",
+                        "message": (
+                            'Forbidden "credentials: ' + "'include'" + '" detected in telemetry scope.'
+                        ),
                         "preview": preview,
                     }
                 )
@@ -669,6 +1028,40 @@ def check_parity(schema: dict[str, Any], schema_path: Path, raw_src: str) -> dic
             }
         )
 
+    device_dim_violations = 0
+    if require_device_dims and isinstance(raw_events, list):
+        global_dims = _extract_global_device_dims(schema)
+        for idx, entry in enumerate(raw_events):
+            if not isinstance(entry, dict):
+                continue
+            ev_name = entry.get("name") if isinstance(entry.get("name"), str) else None
+            ev_keys = set(global_dims)
+            for kfield in ("allowed_meta_keys", "required_meta_keys"):
+                vals = entry.get(kfield)
+                if isinstance(vals, list):
+                    ev_keys.update(k.strip() for k in vals if isinstance(k, str) and k.strip())
+            missing_dims = [d for d in REQUIRED_DEVICE_DIMS if d not in ev_keys]
+            if missing_dims:
+                device_dim_violations += 1
+                violations.append(
+                    {
+                        "severity": "P1",
+                        "rule": "missing_device_dim",
+                        "event": ev_name,
+                        "file": str(schema_path),
+                        "line": idx,
+                        "location": f"{schema_path}:events[{idx}]",
+                        "message": f"Missing required device dimensions: {', '.join(missing_dims)}.",
+                        "preview": "",
+                    }
+                )
+
+    timeout_lockouts_count = 0
+    if timeout_lockout_dir is not None:
+        tl_report = check_timeout_lockout(timeout_lockout_dir)
+        timeout_lockouts_count = len(tl_report["violations"])
+        violations.extend(tl_report["violations"])
+
     violations.sort(key=lambda v: (SEVERITY_RANK.get(v["severity"], 9), v["rule"], v["location"], v["event"] or ""))
     emitted_summary = [
         {"name": name, "count": len(locs), "locations": locs}
@@ -693,6 +1086,8 @@ def check_parity(schema: dict[str, Any], schema_path: Path, raw_src: str) -> dic
             "unimplemented_events_count": len(unimplemented_events),
             "cookie_leaks_count": cookie_leaks,
             "credentials_include_leaks_count": creds_leaks,
+            "device_dim_violations": device_dim_violations,
+            "timeout_lockouts_count": timeout_lockouts_count,
             "violations_count": len(violations),
             "p0_count": p0_count,
             "p1_count": p1_count,
@@ -718,18 +1113,38 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="audit_telemetry_schema.py",
         description=(
-            "Read-only telemetry schema validator and source parity auditor. "
-            "All subcommands support --json for structured output."
+            "Read-only telemetry schema validator, device-dimension enforcer, timeout-lockout scanner, "
+            "and source parity auditor. All subcommands support --json for structured output."
         ),
     )
     parser.add_argument("--json", action="store_true", help="Emit structured JSON report on stdout.")
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument(
+        "--check-timeout-lockout",
+        default=None,
+        help="Scan a source directory for permanent unsupported=true latches inside transient timeout catch handlers.",
+    )
+    parser.add_argument(
+        "--fail-on-violation",
+        action="store_true",
+        help="Exit 2 when any policy violation is detected.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=False)
 
     p_val = subparsers.add_parser(
         "validate-schema",
-        help="Validate telemetry schema privacy flags, enums, triggers, and PII hygiene (--json).",
+        help="Validate telemetry schema privacy flags, enums, triggers, device dims, and PII hygiene (--json).",
     )
     p_val.add_argument("--schema", required=True, help="Path to telemetry schema JSON file.")
+    p_val.add_argument(
+        "--require-device-dims",
+        action="store_true",
+        help="Require device_model, os_version, app_build, and screen_class on every schema event (and --samples).",
+    )
+    p_val.add_argument(
+        "--samples",
+        default=None,
+        help="Optional JSON/JSONL sample telemetry events file to validate with --require-device-dims.",
+    )
     p_val.add_argument(
         "--fail-on-violation",
         action="store_true",
@@ -739,16 +1154,38 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_par = subparsers.add_parser(
         "check-parity",
-        help="Check code-to-schema event parity and cookie/credential leaks (--json).",
+        help="Check code-to-schema event parity, device dims, timeout lockouts, and cookie/credential leaks (--json).",
     )
     p_par.add_argument("--schema", required=True, help="Path to telemetry schema JSON file.")
     p_par.add_argument("--src", required=True, help="Source directory to scan (.js/.ts/.tsx/.mjs).")
+    p_par.add_argument(
+        "--require-device-dims",
+        action="store_true",
+        help="Require device_model, os_version, app_build, and screen_class on schema events.",
+    )
+    p_par.add_argument(
+        "--check-timeout-lockout",
+        default=None,
+        help="Optional directory to scan for permanent unsupported=true latches inside timeout catch handlers.",
+    )
     p_par.add_argument(
         "--fail-on-violation",
         action="store_true",
         help="Exit 2 when any parity or privacy violation is detected.",
     )
     p_par.add_argument("--json", action="store_true", help="Emit structured JSON report on stdout.")
+
+    p_tl = subparsers.add_parser(
+        "check-timeout-lockout",
+        help="Scan source code for permanent unsupported/hostUnsupported=true latches in transient timeout handlers (--json).",
+    )
+    p_tl.add_argument("--src", required=True, help="Source directory to scan.")
+    p_tl.add_argument(
+        "--fail-on-violation",
+        action="store_true",
+        help="Exit 2 when any timeout-lockout violation is detected.",
+    )
+    p_tl.add_argument("--json", action="store_true", help="Emit structured JSON report on stdout.")
 
     return parser
 
@@ -757,13 +1194,31 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     as_json = bool(getattr(args, "json", False))
+    cmd = args.command or ("check-timeout-lockout" if args.check_timeout_lockout else None)
+    if cmd is None:
+        parser.error("a subcommand (validate-schema, check-parity, check-timeout-lockout) or --check-timeout-lockout is required.")
 
     try:
-        schema_path, schema = load_schema(args.schema)
-        if args.command == "validate-schema":
-            report = validate_schema_doc(schema, schema_path)
+        if cmd == "check-timeout-lockout":
+            target_dir = getattr(args, "src", None) or args.check_timeout_lockout
+            report = check_timeout_lockout(target_dir)
         else:
-            report = check_parity(schema, schema_path, args.src)
+            schema_path, schema = load_schema(args.schema)
+            if cmd == "validate-schema":
+                report = validate_schema_doc(
+                    schema,
+                    schema_path,
+                    require_device_dims=bool(args.require_device_dims),
+                    samples_path=args.samples,
+                )
+            else:
+                report = check_parity(
+                    schema,
+                    schema_path,
+                    args.src,
+                    require_device_dims=bool(args.require_device_dims),
+                    timeout_lockout_dir=args.check_timeout_lockout,
+                )
     except InputError as exc:
         msg = redact_secrets(str(exc))
         if as_json:
@@ -771,7 +1226,7 @@ def main(argv: list[str] | None = None) -> int:
                 json.dumps(
                     {
                         "status": "fail",
-                        "command": args.command,
+                        "command": cmd,
                         "read_only": True,
                         "mutations": 0,
                         "error": msg,
@@ -780,7 +1235,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
         else:
-            print(f"[FAIL] {args.command}: {msg}", file=sys.stderr)
+            print(f"[FAIL] {cmd}: {msg}", file=sys.stderr)
         return 1
 
     if as_json:

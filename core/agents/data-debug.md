@@ -50,6 +50,7 @@ python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/jsonl-session-forensics/scripts/insp
 python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/jsonl-session-forensics/scripts/inspect_jsonl_session.py" correlate <session.jsonl> --log <daemon.log> --window-sec 120 --max-lines 80 --json
 ```
 - Flags `unanswered_user_tail`, `truncated_tail`, `malformed_json_line`, `seq_gap`/`seq_regression`, `latency_stall`, `error_record`, `unmatched_tool_call`, and oversized lines (`> 64 KB`), with automatic secret redaction and fail-closed exit `1` on missing/symlink inputs.
+- **`PobTelemetry v1` First**: Query real device + host NDJSON via `python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/session-probe-cli/scripts/session_probe.py" telemetry --since-hours 24 --json` before guessing from source code.
 
 ## 3. Standard Workflow
 1. **Preserve & Parse Evidence**: Read raw crash files, logs, or read-only `adb`/log queries; establish exact UTC timeline, device/OS/version, and blast radius.

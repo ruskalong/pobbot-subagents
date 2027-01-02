@@ -17,7 +17,217 @@ from pathlib import Path
 from typing import Any
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
+
+FORM_FACTOR_PRESETS: dict[str, dict[str, Any]] = {
+    "phone": {
+        "form_factor": "phone",
+        "preset_group": "phone",
+        "device_family": "iPhone",
+        "preferred_devices": [
+            "iPhone 16 Pro",
+            "iPhone 16",
+            "iPhone 15 Pro",
+            "iPhone 15",
+            "iPhone 14",
+            "iPhone SE",
+        ],
+        "orientation": "portrait",
+        "split_ratio": None,
+        "size_class": {"horizontal": "compact", "vertical": "regular"},
+        "viewport_pt": {"width": 393, "height": 852},
+        "scale": 3,
+        "viewport_px": {"width": 1179, "height": 2556},
+        "safe_area_pt": {"top": 59, "right": 0, "bottom": 34, "left": 0},
+        "bounds_check": {
+            "min_touch_pt": 44,
+            "max_horizontal_overflow_px": 0,
+            "expected_aspect": round(393 / 852, 4),
+        },
+    },
+    "ipad-landscape": {
+        "form_factor": "ipad-landscape",
+        "preset_group": "ipad-landscape",
+        "device_family": "iPad",
+        "preferred_devices": [
+            "iPad Pro 13-inch",
+            "iPad Pro (12.9-inch)",
+            "iPad Pro 11-inch",
+            "iPad Air 13-inch",
+            "iPad Air 11-inch",
+            "iPad",
+        ],
+        "orientation": "landscape",
+        "split_ratio": None,
+        "size_class": {"horizontal": "regular", "vertical": "regular"},
+        "viewport_pt": {"width": 1366, "height": 1024},
+        "scale": 2,
+        "viewport_px": {"width": 2732, "height": 2048},
+        "safe_area_pt": {"top": 24, "right": 0, "bottom": 20, "left": 0},
+        "bounds_check": {
+            "min_touch_pt": 44,
+            "max_horizontal_overflow_px": 0,
+            "expected_aspect": round(1366 / 1024, 4),
+        },
+    },
+    "ipad-split-half": {
+        "form_factor": "ipad-split-half",
+        "preset_group": "ipad-split",
+        "device_family": "iPad",
+        "preferred_devices": [
+            "iPad Pro 13-inch",
+            "iPad Pro (12.9-inch)",
+            "iPad Pro 11-inch",
+            "iPad Air 13-inch",
+            "iPad Air 11-inch",
+            "iPad",
+        ],
+        "orientation": "landscape",
+        "split_ratio": "1/2",
+        "size_class": {"horizontal": "regular", "vertical": "regular"},
+        "viewport_pt": {"width": 678, "height": 1024},
+        "scale": 2,
+        "viewport_px": {"width": 1356, "height": 2048},
+        "safe_area_pt": {"top": 24, "right": 0, "bottom": 20, "left": 0},
+        "bounds_check": {
+            "min_touch_pt": 44,
+            "max_horizontal_overflow_px": 0,
+            "expected_aspect": round(678 / 1024, 4),
+        },
+    },
+    "ipad-split-third": {
+        "form_factor": "ipad-split-third",
+        "preset_group": "ipad-split",
+        "device_family": "iPad",
+        "preferred_devices": [
+            "iPad Pro 13-inch",
+            "iPad Pro (12.9-inch)",
+            "iPad Pro 11-inch",
+            "iPad Air 13-inch",
+            "iPad Air 11-inch",
+            "iPad",
+        ],
+        "orientation": "landscape",
+        "split_ratio": "1/3",
+        "size_class": {"horizontal": "compact", "vertical": "regular"},
+        "viewport_pt": {"width": 438, "height": 1024},
+        "scale": 2,
+        "viewport_px": {"width": 876, "height": 2048},
+        "safe_area_pt": {"top": 24, "right": 0, "bottom": 20, "left": 0},
+        "bounds_check": {
+            "min_touch_pt": 44,
+            "max_horizontal_overflow_px": 0,
+            "expected_aspect": round(438 / 1024, 4),
+        },
+    },
+}
+
+FORM_FACTOR_ALIASES: dict[str, list[str]] = {
+    "phone": ["phone"],
+    "ipad-landscape": ["ipad-landscape"],
+    "ipad-split": ["ipad-split-half", "ipad-split-third"],
+    "ipad-split-half": ["ipad-split-half"],
+    "ipad-split-third": ["ipad-split-third"],
+}
+
+
+def _validate_safe_path(raw: str, label: str, *, must_exist: bool = False) -> tuple[Path | None, str | None]:
+    if not raw or "\x00" in raw:
+        return None, f"invalid empty path for {label}"
+    parts = raw.replace("\\", "/").split("/")
+    if ".." in parts:
+        return None, f"path traversal ('..') is forbidden for {label}: {raw}"
+    path = Path(raw)
+    try:
+        os.lstat(path)
+        exists = True
+    except OSError:
+        exists = False
+    if exists and path.is_symlink():
+        return None, f"symlink is forbidden for {label}: {raw}"
+    if must_exist and not exists:
+        return None, f"{label} not found: {raw}"
+    return path, None
+
+
+def expand_form_factors(raw_factors: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+    expanded: list[dict[str, Any]] = []
+    invalid: list[str] = []
+    seen: set[str] = set()
+    for name in raw_factors:
+        key = name.strip().lower()
+        if not key:
+            continue
+        targets = FORM_FACTOR_ALIASES.get(key)
+        if not targets:
+            invalid.append(name)
+            continue
+        for t in targets:
+            if t not in seen:
+                seen.add(t)
+                expanded.append(dict(FORM_FACTOR_PRESETS[t]))
+    return expanded, invalid
+
+
+def match_device_for_preset(
+    devices: list[dict[str, Any]], preset: dict[str, Any]
+) -> dict[str, Any] | None:
+    family = str(preset["device_family"]).lower()
+    family_devices = [d for d in devices if family in d["name"].lower()]
+    if not family_devices:
+        return None
+    for preferred in preset.get("preferred_devices", []):
+        pref_l = preferred.lower()
+        for d in family_devices:
+            if pref_l in d["name"].lower():
+                return d
+    return family_devices[0]
+
+
+def _build_bounds_manifest_entry(
+    *,
+    cell_id: str,
+    preset: dict[str, Any],
+    screenshot: str,
+    appearance: str,
+    locale: str | None,
+    device_name: str,
+    udid: str | None,
+) -> dict[str, Any]:
+    vp_pt = preset["viewport_pt"]
+    sa = preset["safe_area_pt"]
+    bc = preset["bounds_check"]
+    safe_margin_str = f"{sa['top']},{sa['right']},{sa['bottom']},{sa['left']}"
+    return {
+        "cell_id": cell_id,
+        "form_factor": preset["form_factor"],
+        "preset_group": preset["preset_group"],
+        "device_family": preset["device_family"],
+        "device_name": device_name,
+        "udid": udid,
+        "appearance": appearance,
+        "locale": locale,
+        "orientation": preset["orientation"],
+        "split_ratio": preset["split_ratio"],
+        "size_class": dict(preset["size_class"]),
+        "viewport_pt": dict(vp_pt),
+        "viewport_px": dict(preset["viewport_px"]),
+        "safe_area_pt": dict(sa),
+        "min_touch_pt": bc["min_touch_pt"],
+        "max_horizontal_overflow_px": bc["max_horizontal_overflow_px"],
+        "expected_aspect": bc["expected_aspect"],
+        "screenshot": screenshot,
+        "visual_diff_qc_args": [
+            "layout",
+            "--viewport",
+            f"{vp_pt['width']}x{vp_pt['height']}",
+            "--safe-margin",
+            safe_margin_str,
+            "--min-touch-px",
+            str(bc["min_touch_pt"]),
+            "--json",
+        ],
+    }
 
 
 def _parse_csv(raw: str) -> list[str]:
@@ -384,6 +594,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated simulator names or UDIDs (default: all available iOS).",
     )
     parser.add_argument(
+        "--form-factors",
+        default="",
+        help=(
+            "Comma-separated canonical form-factor presets "
+            "(phone,ipad-landscape,ipad-split,ipad-split-half,ipad-split-third)."
+        ),
+    )
+    parser.add_argument(
         "--appearances",
         default="light,dark",
         help="Comma-separated appearances to capture (light,dark).",
@@ -462,13 +680,41 @@ def main(argv: list[str] | None = None) -> int:
     locales_raw = _parse_csv(args.locales)
     locales: list[str | None] = locales_raw if locales_raw else [None]
     selectors = _parse_csv(args.devices)
+    requested_form_factors = [f.lower() for f in _parse_csv(args.form_factors)]
+    expanded_presets, invalid_ff = expand_form_factors(requested_form_factors)
+    if invalid_ff:
+        err_msg = (
+            f"unsupported form-factors: {', '.join(invalid_ff)} "
+            f"(supported: {', '.join(sorted(FORM_FACTOR_ALIASES.keys()))})"
+        )
+        if args.json:
+            print(json.dumps({"tool": "ios-visual-matrix", "ok": False, "error": err_msg}))
+        else:
+            print(f"error: {err_msg}", file=sys.stderr)
+        return 2
 
-    simctl_json_path = Path(args.simctl_json) if args.simctl_json else None
+    simctl_json_path: Path | None = None
+    if args.simctl_json:
+        simctl_json_path, path_err = _validate_safe_path(args.simctl_json, "--simctl-json", must_exist=True)
+        if path_err:
+            if args.json:
+                print(json.dumps({"tool": "ios-visual-matrix", "ok": False, "error": path_err}))
+            else:
+                print(f"error: {path_err}", file=sys.stderr)
+            return 1
+
     devices, discover_err = discover_simulators(simctl_json_path)
 
     out_dir_created = False
     if args.out_dir:
-        out_dir = Path(args.out_dir)
+        safe_out, out_err = _validate_safe_path(args.out_dir, "--out-dir", must_exist=False)
+        if out_err or safe_out is None:
+            if args.json:
+                print(json.dumps({"tool": "ios-visual-matrix", "ok": False, "error": out_err}))
+            else:
+                print(f"error: {out_err}", file=sys.stderr)
+            return 1
+        out_dir = safe_out
     else:
         out_dir = Path(tempfile.mkdtemp(prefix="ios-sim-matrix-"))
         out_dir_created = True
@@ -477,6 +723,8 @@ def main(argv: list[str] | None = None) -> int:
 
     selected = filter_devices(devices, selectors, max(0, args.max_devices))
     results: list[dict[str, Any]] = []
+    matrix_plan: list[dict[str, Any]] = []
+    bounds_entries: list[dict[str, Any]] = []
     booted_by_run: list[str] = []
     shutdown_udids: list[str] = []
 
@@ -488,7 +736,11 @@ def main(argv: list[str] | None = None) -> int:
             "out_dir": str(out_dir),
             "devices_discovered": 0,
             "devices_selected": 0,
+            "form_factors": requested_form_factors,
+            "expanded_presets": expanded_presets,
             "matrix_count": 0,
+            "matrix_plan": [],
+            "bounds_check_manifest": {"schema_version": 1, "entries": []},
             "results": [],
             "summary": {"ok": 0, "blank": 0, "near_uniform": 0, "error": 1, "planned": 0},
             "shutdown_udids": [],
@@ -498,16 +750,87 @@ def main(argv: list[str] | None = None) -> int:
         _emit(report, args.json)
         return 1
 
-    try:
+    # Build execution units: either preset-driven (--form-factors) or device-driven (legacy)
+    units: list[tuple[dict[str, Any] | None, dict[str, Any] | None]] = []
+    if expanded_presets:
+        for preset in expanded_presets:
+            matched = match_device_for_preset(selected, preset)
+            units.append((matched, preset))
+    else:
         for dev in selected:
+            units.append((dev, None))
+
+    try:
+        for dev, preset in units:
+            ff_slug = preset["form_factor"] if preset else None
+            if dev is None and preset is not None:
+                fallback_name = preset["preferred_devices"][0]
+                for app_mode in appearances:
+                    for loc in locales:
+                        loc_slug = _safe_slug(loc) if loc else "default"
+                        fname = f"{_safe_slug(ff_slug or 'preset')}_{_safe_slug(fallback_name)}_{app_mode}_{loc_slug}.png"
+                        shot_path = out_dir / fname
+                        cell_id = f"{ff_slug}:{app_mode}:{loc_slug}"
+                        plan_item = {
+                            "cell_id": cell_id,
+                            "form_factor": ff_slug,
+                            "preset_group": preset["preset_group"],
+                            "device_family": preset["device_family"],
+                            "matched_device": False,
+                            "device_name": fallback_name,
+                            "udid": None,
+                            "runtime": None,
+                            "appearance": app_mode,
+                            "locale": loc,
+                            "orientation": preset["orientation"],
+                            "split_ratio": preset["split_ratio"],
+                            "size_class": dict(preset["size_class"]),
+                            "viewport_pt": dict(preset["viewport_pt"]),
+                            "viewport_px": dict(preset["viewport_px"]),
+                            "safe_area_pt": dict(preset["safe_area_pt"]),
+                            "screenshot": str(shot_path),
+                        }
+                        matrix_plan.append(plan_item)
+                        bounds_entries.append(
+                            _build_bounds_manifest_entry(
+                                cell_id=cell_id,
+                                preset=preset,
+                                screenshot=str(shot_path),
+                                appearance=app_mode,
+                                locale=loc,
+                                device_name=fallback_name,
+                                udid=None,
+                            )
+                        )
+                        results.append(
+                            {
+                                "cell_id": cell_id,
+                                "form_factor": ff_slug,
+                                "device_name": fallback_name,
+                                "udid": None,
+                                "runtime": None,
+                                "appearance": app_mode,
+                                "locale": loc,
+                                "screenshot": str(shot_path),
+                                "status": "planned" if args.dry_run else "error",
+                                "frame_check": None,
+                                "error": None
+                                if args.dry_run
+                                else f"no available {preset['device_family']} simulator found for preset '{ff_slug}'",
+                            }
+                        )
+                continue
+
+            assert dev is not None
             udid = dev["udid"]
-            if not args.dry_run and dev.get("state") != "Booted":
+            if not args.dry_run and dev.get("state") != "Booted" and udid not in booted_by_run:
                 ok_boot, boot_err = _run_cmd(["xcrun", "simctl", "boot", udid], timeout=90)
                 if not ok_boot:
                     for app_mode in appearances:
                         for loc in locales:
                             results.append(
                                 {
+                                    "form_factor": ff_slug,
                                     "device_name": dev["name"],
                                     "udid": udid,
                                     "runtime": dev["runtime"],
@@ -526,26 +849,67 @@ def main(argv: list[str] | None = None) -> int:
             for app_mode in appearances:
                 for loc in locales:
                     loc_slug = _safe_slug(loc) if loc else "default"
+                    prefix = f"{_safe_slug(ff_slug)}_" if ff_slug else ""
                     fname = (
-                        f"{_safe_slug(dev['name'])}_{_safe_slug(dev['runtime'])}"
+                        f"{prefix}{_safe_slug(dev['name'])}_{_safe_slug(dev['runtime'])}"
                         f"_{app_mode}_{loc_slug}.png"
                     )
                     shot_path = out_dir / fname
+                    cell_id = f"{ff_slug or _safe_slug(dev['name'])}:{app_mode}:{loc_slug}"
 
-                    if args.dry_run:
-                        results.append(
+                    if preset is not None:
+                        matrix_plan.append(
                             {
+                                "cell_id": cell_id,
+                                "form_factor": ff_slug,
+                                "preset_group": preset["preset_group"],
+                                "device_family": preset["device_family"],
+                                "matched_device": True,
                                 "device_name": dev["name"],
                                 "udid": udid,
                                 "runtime": dev["runtime"],
                                 "appearance": app_mode,
                                 "locale": loc,
+                                "orientation": preset["orientation"],
+                                "split_ratio": preset["split_ratio"],
+                                "size_class": dict(preset["size_class"]),
+                                "viewport_pt": dict(preset["viewport_pt"]),
+                                "viewport_px": dict(preset["viewport_px"]),
+                                "safe_area_pt": dict(preset["safe_area_pt"]),
                                 "screenshot": str(shot_path),
-                                "status": "planned",
-                                "frame_check": None,
-                                "error": None,
                             }
                         )
+                        bounds_entries.append(
+                            _build_bounds_manifest_entry(
+                                cell_id=cell_id,
+                                preset=preset,
+                                screenshot=str(shot_path),
+                                appearance=app_mode,
+                                locale=loc,
+                                device_name=dev["name"],
+                                udid=udid,
+                            )
+                        )
+
+                    if args.dry_run:
+                        cell_out: dict[str, Any] = {
+                            "device_name": dev["name"],
+                            "udid": udid,
+                            "runtime": dev["runtime"],
+                            "appearance": app_mode,
+                            "locale": loc,
+                            "screenshot": str(shot_path),
+                            "status": "planned",
+                            "frame_check": None,
+                            "error": None,
+                        }
+                        if preset is not None:
+                            cell_out["cell_id"] = cell_id
+                            cell_out["form_factor"] = ff_slug
+                            cell_out["viewport_pt"] = dict(preset["viewport_pt"])
+                            cell_out["orientation"] = preset["orientation"]
+                            cell_out["split_ratio"] = preset["split_ratio"]
+                        results.append(cell_out)
                         continue
 
                     ok_ui, ui_err = _run_cmd(
@@ -555,6 +919,7 @@ def main(argv: list[str] | None = None) -> int:
                     if not ok_ui:
                         results.append(
                             {
+                                "form_factor": ff_slug,
                                 "device_name": dev["name"],
                                 "udid": udid,
                                 "runtime": dev["runtime"],
@@ -584,6 +949,7 @@ def main(argv: list[str] | None = None) -> int:
                         if not ok_launch:
                             results.append(
                                 {
+                                    "form_factor": ff_slug,
                                     "device_name": dev["name"],
                                     "udid": udid,
                                     "runtime": dev["runtime"],
@@ -607,6 +973,7 @@ def main(argv: list[str] | None = None) -> int:
                     if not ok_shot:
                         results.append(
                             {
+                                "form_factor": ff_slug,
                                 "device_name": dev["name"],
                                 "udid": udid,
                                 "runtime": dev["runtime"],
@@ -623,19 +990,24 @@ def main(argv: list[str] | None = None) -> int:
                     frame_check = analyze_png(shot_path)
                     cell_status = frame_check.get("status", "error")
                     cell_error = frame_check.get("error")
-                    results.append(
-                        {
-                            "device_name": dev["name"],
-                            "udid": udid,
-                            "runtime": dev["runtime"],
-                            "appearance": app_mode,
-                            "locale": loc,
-                            "screenshot": str(shot_path),
-                            "status": cell_status,
-                            "frame_check": frame_check,
-                            "error": cell_error,
-                        }
-                    )
+                    cell_live: dict[str, Any] = {
+                        "device_name": dev["name"],
+                        "udid": udid,
+                        "runtime": dev["runtime"],
+                        "appearance": app_mode,
+                        "locale": loc,
+                        "screenshot": str(shot_path),
+                        "status": cell_status,
+                        "frame_check": frame_check,
+                        "error": cell_error,
+                    }
+                    if preset is not None:
+                        cell_live["cell_id"] = cell_id
+                        cell_live["form_factor"] = ff_slug
+                        cell_live["viewport_pt"] = dict(preset["viewport_pt"])
+                        cell_live["orientation"] = preset["orientation"]
+                        cell_live["split_ratio"] = preset["split_ratio"]
+                    results.append(cell_live)
     finally:
         if args.shutdown and not args.dry_run:
             for udid in booted_by_run:
@@ -661,9 +1033,13 @@ def main(argv: list[str] | None = None) -> int:
         "out_dir": str(out_dir),
         "devices_discovered": len(devices),
         "devices_selected": len(selected),
+        "form_factors": requested_form_factors,
+        "expanded_presets": expanded_presets,
         "appearances": appearances,
         "locales": locales_raw,
         "matrix_count": len(results),
+        "matrix_plan": matrix_plan,
+        "bounds_check_manifest": {"schema_version": 1, "entries": bounds_entries},
         "results": results,
         "summary": summary,
         "shutdown_udids": shutdown_udids,

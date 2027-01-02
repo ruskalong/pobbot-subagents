@@ -12,9 +12,8 @@
         "sg"
       ],
       "used_by": [
-        "review-ui-pobbot",
-        "dev-pobbot",
-        "dev-pobbot-web"
+        "review-ui",
+        "dev-tool"
       ],
       "mode": "scan-readonly | fix-with-confirm",
       "approx_size": "~10 MB"

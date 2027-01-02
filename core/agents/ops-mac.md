@@ -4,7 +4,7 @@ description: "Measure-first macOS workstation optimizer. Captures before/after s
 subagent: true
 mainAgent: false
 tools: [read_file, write_file, edit_file, run_command]
-skills: [macos-hygiene-audit]
+skills: [macos-hygiene-audit, local-runtime-switchboard]
 ---
 
 # macOS Workstation Optimizer (`ops-mac`)
@@ -27,6 +27,7 @@ Match the user's language (reply in Chinese when addressed in Chinese).
   - `ops-ci`: manages remote GitHub Actions runners and release pipelines; `ops-mac` owns local macOS developer workstations only.
 
 ## 2. Toolbelt (`macos-hygiene-audit` CLI)
+- **Runtime Switchboard (`local-runtime-switchboard`)**: Run `python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/local-runtime-switchboard/scripts/runtime_switchboard.py" backup-config|rollback-config|patch-proxy-rule|atomic-install|app-status --json` first for reversible local config/proxy/binary/app operations.
 Follow `${POBBOT_ATOMS_DIR:-.}/core/skills/macos-hygiene-audit/SKILL.md`. `mac_snapshot.py` is strictly read-only, never executes `cleanup_candidates[].safe_dry_run_command`, emits redacted `~/...` paths, and times out macOS telemetry probes safely (`5s`, `shell=False`).
 
 ```bash

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./docs/assets/subagents-hero.png" alt="PobBot Subagents — Simple atoms. Scale is intelligence. 66 orthogonal AI subagents and 24 executable skills with a zero-dependency 3-way sync protocol." width="100%" />
+  <img src="./docs/assets/subagents-hero.png" alt="PobBot Subagents — Simple atoms. Scale is intelligence. 75 orthogonal AI subagents and 41 executable skills with a zero-dependency 3-way sync protocol." width="100%" />
 </p>
 
 <p align="center">
@@ -22,15 +22,14 @@
 
 ---
 
-**PobBot Subagents** ([`ruskalong/pobbot-subagents`](https://github.com/ruskalong/pobbot-subagents); legacy alias: `pobbot-atoms`) is an open-source library of **66 orthogonal AI subagents**, **24 deterministic `--json` CLI skills** (`27` files under `core/skills/**/scripts/`), and a **zero-dependency Git-style 3-way sync protocol** for **Antigravity, Claude Code, OpenCode, and Codex**.
+**PobBot Subagents** ([`ruskalong/pobbot-subagents`](https://github.com/ruskalong/pobbot-subagents); legacy alias: `pobbot-atoms`) is an open-source library of **75 orthogonal AI subagents**, **41 deterministic `--json` CLI skills** (`41` registered in `core/manifest.json`; `48` files under `core/skills/**/scripts/`), and a **zero-dependency Git-style 3-way sync protocol** for **Antigravity, Claude Code, OpenCode, and Codex**.
 
 It is the open-source companion to **[PobBot](https://pobbot.com)** ([GitHub](https://github.com/ruskalong/pobbot)) and requires zero client dependency. Its design philosophy is **Atomic Intelligence**: *simple, focused specialists with independent checks and balances, composed at scale*.
 
-> **What's New (`2026-12-30` · [CHANGELOG.md](./CHANGELOG.md))**
-> - **6 new orthogonal subagents (`60 -> 66`)**: Core adds `review-idea`, `design-brand`, and `design-code`; `packs/game-2d` expands to **12 agents** with the Web/Pixel/Audio split (`dev-game-web`, `dev-game-pixel`, `dev-game-audio`).
-> - **Mandatory 4-Phase Spec-First TDD + `>=85%` Coverage Gate**: Rolled out across all 9 public `dev-*` builders, backed by `tdd-coverage-gate`.
-> - **6 new `--json` Core skills (`18 -> 24`)**: `timeline-memory` (pluggable, default-off local dev-log memory excluded from host sync), `tdd-coverage-gate`, `game-pixel-kit`, `game-audio-kit`, `game-web-qa-kit`, and `site-freshness-audit`.
-> - **Upgraded reviewers & note hygiene**: `review-ui` adds Hi-Bit Canvas & multi-viewport SPA verification; `review-truth` adds read-only Multi-Site Freshness Sync; `review-code` adds Post-Dev Agent anchor & test-isolation checks; `note-vault` adds the Verbatim-User-Intent rule.
+> **What's New (`2027-01-02` · [CHANGELOG.md](./CHANGELOG.md))**
+> - **6 new orthogonal Core subagents (`69 -> 75`, Core `53 -> 59`)**: Adds `data-audio`, `data-net`, `ops-apple`, `ops-gpu`, `ops-promo`, and `qa-ios-ux` for ASR audio forensics, network/proxy diagnostics, Apple device/TestFlight delivery, cloud GPU FinOps, single-feature promo packs, and cross-app iOS UX physics patrol.
+> - **11 new `--json` Core skills (`30 -> 41` on disk, all `41` registered)**: Adds `visual-diff-qc`, `security-static-scan`, `review-ui-checklist`, `ui-parity-gate`, `session-probe-cli`, `net-diag-cli`, `bundle-size-audit`, `git-safe-commit`, `local-runtime-switchboard`, `audio-dataset-prep`, and `colab-gpu-ops`.
+> - **Major prompt slimming & unified pre-gates**: Upgraded `review-ui`, `review-security`, `dev-tool`, `ops-cf`, `team-audit`, `team-build`, `data-perf`, `ops-video` (Track C 60fps launch films + FinOps), `review-video` (Gates 1-3), `review-copy` (High-CES checklist), `design-motion` (Tactile Paper v2.1 physics), and 2D game builders with Single-Simulator Discipline and deterministic CLI pre-gates.
 
 ---
 
@@ -49,12 +48,12 @@ Splitting work into narrow subagents is not roleplay. It is **separation of obje
 
 | Dimension | Single Assistant or Ad-Hoc Copies | PobBot Subagents |
 | --- | --- | --- |
-| **Focus & Scope** | One thread juggling creation, verification, and critique | 66 narrowly scoped subagents under plain-English naming |
+| **Focus & Scope** | One thread juggling creation, verification, and critique | 75 narrowly scoped subagents under plain-English naming |
 | **Quality Control** | Author checks its own output; blind spots survive | Disjoint read-only verifiers (`dev <-> qa · review`, `design-code <-> review-code`, `note-slides <-> review-slides`, `find · data <-> review-bear`) |
 | **Build Discipline** | Unspecified edits with ad-hoc or skipped tests | Mandatory 4-Phase Spec-First -> TDD Red -> Minimal Green -> `>=85%` coverage gate across `dev-*` |
 | **Multi-Host Sync** | Manual overwrite or `git merge` leaving broken conflict markers | Fail-closed YAML field merge + pure `diff3` + binary SHA-256 tracking (`0` git calls) |
 | **Privacy Boundary** | Reusable workflows mixed with client decks and secrets | Public OSS immutable on host; private vault (`shareable: false`) and `memory.md` stay local forever |
-| **Host Context Safety** | Unbounded prompt lists silently evicted by host limits | Pre-write Antigravity gate (`description <= 160 B`, fleet `11,254 / 28,000 B`) |
+| **Host Context Safety** | Unbounded prompt lists silently evicted by host limits | Pre-write Antigravity gate (`description <= 160 B`, fleet `12,707 / 28,000 B`) |
 
 ---
 
@@ -228,21 +227,38 @@ Additional derived states emitted by the engine: `modify_delete_conflict` (one s
 
 ---
 
-## Included Public Fleet (66 Subagents & 24 Executable Skills)
+## Included Public Fleet (75 Subagents & 41 Executable Skills)
 
-Exact counts verified from [`index.json`](./index.json) (Antigravity fleet index **`11,254 / 28,000 B`**, `max description_bytes = 160 B`):
+Exact counts verified from [`index.json`](./index.json) (Antigravity fleet index **`12,707 / 28,000 B`**, `max description_bytes = 160 B`):
 
 | Layer | Path | Count | Contents |
 | --- | --- | --- | --- |
-| **Layer 1 · Standard Core** | [`core/agents/`](./core/agents/) | **50 subagents** | Cross-domain specialists across 9 core prefixes (`dev`, `qa`, `review`, `design`, `data`, `find`, `note`, `ops`, `team`) including `review-idea`, `design-brand`, `design-code`, `design-prd`, `note-vault`, `ops-mac`, plus the vendor-neutral PPT pair (`note-slides` + `review-slides`). |
+| **Layer 1 · Standard Core** | [`core/agents/`](./core/agents/) | **59 subagents** | Cross-domain specialists across 9 core prefixes (`dev`, `qa`, `review`, `design`, `data`, `find`, `note`, `ops`, `team`) including `data-audio`, `data-net`, `data-token`, `ops-apple`, `ops-gpu`, `ops-promo`, `qa-ios-ux`, `review-runtime`, `review-trace`, `design-brand`, `design-code`, `design-prd`, `note-vault`, `ops-mac`, plus the vendor-neutral PPT pair (`note-slides` + `review-slides`). |
 | **Layer 1.5 · `game-2d` Pack** | [`packs/game-2d/`](./packs/game-2d/) | **12 subagents** | `design-game`, `dev-game-rust` (`no_std` core), `dev-game-web`, `dev-game-pixel`, `dev-game-audio`, `dev-game-apple`, `dev-game-android`, `dev-game-3ds`, `dev-game-art`, `qa-game-sim`, `qa-game-e2e`, `review-game`. |
 | **Layer 1.5 · `industry-research` Pack** | [`packs/industry-research/`](./packs/industry-research/) | **4 subagents** | Zero-code research fleet: `find-industry` + `data-model` <-> `review-bear` (bear-case veto) -> `note-research`. |
-| **Executable Skills** | [`core/skills/`](./core/skills/) | **24 skills** | Pure `--json` toolbelts and lint packs (`27` files under `core/skills/**/scripts/`: 26 executable scripts + `slides_tokens.json`) bound to subagents via `skill_bindings`. |
+| **Executable Skills** | [`core/skills/`](./core/skills/) | **41 skills** | Pure `--json` toolbelts, checklists, and lint packs (all `41` registered in `core/manifest.json`; `48` files under `core/skills/**/scripts/`: `46` `.py`, `1` `.sh`, `1` `slides_tokens.json`) bound to subagents via `skill_bindings`. |
 
-### Executable Skills (`24` Total)
+### Executable Skills (`41` Total)
 
 | Skill (`core/skills/<name>`) | Bound Subagent(s) | What It Gives Your Agent |
 | --- | --- | --- |
+| **`visual-diff-qc`** | `dev-game-pixel`, `qa-ios-ux`, `review-ui` | Zero-dependency stdlib `--json` CLI (`visual_diff_qc.py`) for pixel/alpha/grid/OLED QC, modal-stack overlap, HUD occlusion, WCAG contrast, CSS theme matrices, diff bboxes, and session replay. |
+| **`security-static-scan`** | `dev-game-web`, `review-security` | Zero-dependency stdlib `--json` static security scanner (`security_static_scan.py`) covering auth boundaries, injection, SSRF/redirects, secret/log leaks, and path traversal across JS/TS/Py/Rust/HTML. |
+| **`review-ui-checklist`** | `review-ui` | On-demand detailed UI review checklists covering Tri-Layer Evidence, 5-tone color tokens, 4px optical spacing, chart scales, 3s cold-user usability, 4x marketing gate, and CLI recipes. |
+| **`ui-parity-gate`** | `qa-ios-ux`, `review-ui` | Zero-dependency stdlib `--json` CLI (`ui_parity_gate.py`) enforcing declarative UI parity contracts: forbidden theme hides, required prop propagation, and Web/iOS capability pairs. |
+| **`session-probe-cli`** | `data-net`, `data-perf`, `dev-game-pixel`, `dev-game-web`, `dev-tool`, `ops-cf`, `qa-ios-ux`, `review-security`, `review-ui` | Unified stdlib `--json` CLI (`session_probe.py`) for verify gates, symbol indexing, log tailing, dist budgets, ports, trees, hang gates, and session telemetry. |
+| **`net-diag-cli`** | `data-net`, `ops-apple` | Zero-dependency stdlib `--json` CLI (`net_diag.py`) for network env, DNS/TCP/TLS/HTTP/WS probes, LAN checks, log-storm clustering, subscribe-audit, and doctor triage. |
+| **`bundle-size-audit`** | `data-perf`, `ops-apple`, `qa-ios-ux` | Zero-dependency stdlib `--json` CLI (`bundle_size_audit.py`) for bundle size audits, forbidden Cargo crates, size ratchets, and static iOS memory-hazard linting (`ios-mem-lint`). |
+| **`git-safe-commit`** | `dev-tool`, `ops-apple`, `ops-ci` | Zero-dependency stdlib `--json` CLI (`git_safe_commit.py`) for allowlist-only Git preflight, staged diff secret hygiene, and safe local commits without pushing. |
+| **`local-runtime-switchboard`** | `ops-mac` | Zero-dependency stdlib `--json` CLI (`runtime_switchboard.py`) for atomic config backup/rollback, proxy rule patching with auto-rollback, binary install, and app status. |
+| **`audio-dataset-prep`** | `data-audio` | Zero-dependency stdlib `--json` CLI (`audio_dataset_prep.py`) for ASR audio profiling, VAD/segment checks, manifest validation, and dataset QA. |
+| **`colab-gpu-ops`** | `ops-gpu` | Zero-dependency stdlib `--json` CLI (`colab_gpu_ops.py`) for cloud GPU preflight, FinOps CU budgeting, artifact SHA-256 verification, and zero-session closeout. |
+| **`ui-burst-forensics`** | `data-perf`, `qa-game-e2e`, `review-ui` | Zero-dependency PNG burst forensics CLI (`ui_burst_probe.py`) detecting transient blank/white-screen flashes, vertical scroll oscillation reversals, and diff bounding boxes with 0 vision tokens on pass. |
+| **`harness-guard-kit`** | *(Lifecycle hook kit)* | Fail-open cross-host lifecycle hook kit (`subagent_guard.py`, `context_watermark.py`) enforcing short-lived subagent limits and debounced context watermark reminders. |
+| **`token-harness-audit`** | `data-token`, `review-trace` | Single-session token, cache-cliff, dispatch-trace auditor (`analyze_session_tokens.py`) and cross-host daily token rollup CLI (`daily_token_report.py`). |
+| **`runtime-guard-audit`** | `review-runtime` | Static anti-pattern scan (Rust/TS-JS/Python/Go), sanitized live process/swap snapshot, and threshold-based diff CLI (`audit_runtime_guard.py`). |
+| **`telemetry-schema-kit`** | `design-money`, `qa-admin` | Read-only telemetry schema validator and JS/TS code-to-schema parity auditor (`audit_telemetry_schema.py`) enforcing zero PII and zero cookies. |
+| **`video-qc-kit`** | `ops-video`, `review-video` | Two-stage coarse-to-fine `ffmpeg`/`ffprobe` video QC CLI (`video_qc.py`) with contact sheets, EBU R128 loudness checks, and targeted frame/audio slicing. |
 | **`tdd-coverage-gate`** | All 9 `dev-*` builders | Spec-first 4-phase TDD workflow and cross-language `>=85%` coverage gate CLI (`measure_coverage.py`). |
 | **`timeline-memory`** | *(Opt-in / default-off)* | Pluggable, local-only pure-Markdown dev-log memory CLI (`memory_log.py`) with pinned rules, `NO_OP` writes, monthly rollover, and secret blocking. Excluded from host sync. |
 | **`game-pixel-kit`** | `dev-game-pixel`, `review-ui` | Deterministic 2D/pixel visual quality CLI (`pixel_audit.py`) for WCAG contrast, declarative render layer order, and OG/icon export. |
@@ -259,7 +275,7 @@ Exact counts verified from [`index.json`](./index.json) (Antigravity fleet index
 | **`agent-fleet-audit`** | `team-audit` | Static fleet checker for YAML frontmatter, byte budgets, 9-prefix naming, read-only tool drift, and PII/path leaks. |
 | **`claims-vs-code`** | `review-truth` | Cross-checks README/UI claims (offline, zero telemetry, free, open source, sizes/latencies) against actual source evidence. |
 | **`cleanroom-security`** | `review-ready` | Isolated clean-room audit probing `O_NOFOLLOW` symlink escapes, hardcoded personal paths, key files, and `env -i` smoke tests. |
-| **`code-bloat-scan`** | `review-code` | Multi-language scanner for oversized files/functions and mixed responsibilities with deterministic split suggestions. |
+| **`code-bloat-scan`** | `design-code`, `review-code` | Multi-language scanner (`v1.1.0`) for oversized files/functions, `.html/.css/.mjs/.cjs` inline monoliths, and zero-growth ratchet baselines. |
 | **`pii-redact-scan`** | `ops-clean` | Secret, high-entropy string, PII, home-path, and private-IP scanner with preview and atomic redaction modes. |
 | **`cf-d1-safe`** | `ops-cf` | Preflight, classify, snapshot, and safely run Cloudflare D1 SQL queries with destructive guards and row-delta receipts. |
 | **`i18n-parity-audit`** | `review-lang` | Audits Apple `.xcstrings`, JSON locales, and Android `strings.xml` for missing keys, format drift, and text expansion. |

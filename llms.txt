@@ -1,22 +1,23 @@
-# pobbot-atoms
+# pobbot-subagents
 > Simple atoms. Scale is intelligence. One person, never just one.
 
-AI-native catalog of orthogonal specialist subagents (41 Standard Core + Vertical Packs) and 10 bundled zero-PII deterministic skills with an optional Python 3.10+ stdlib CLI (`pob-atoms`).
+AI-native catalog of **75 orthogonal specialist subagents** (**59 Standard Core** + **16 Vertical Pack**: 12 `game-2d` + 4 `industry-research`) and **41 executable zero-PII deterministic skills** on disk (all `41` registered in `core/manifest.json`; `48` files under `core/skills/**/scripts/`) with a zero-dependency Python 3.10+ stdlib CLI (`./bin/pob-subagents`; legacy alias: `pobbot-atoms` / `./bin/pob-atoms`).
 
 ## Dual-Source Read Mirrors (Auto-Failover)
-- Primary (GitHub): https://github.com/ruskalong/pobbot-atoms
+- Primary (GitHub): https://github.com/ruskalong/pobbot-subagents
 - Mirror (China / Zero-GitHub): https://pobbot.com/atoms/
   - Entry map: https://pobbot.com/atoms/llms.txt
   - Single-file manifest: https://pobbot.com/atoms/index.json
-  - Raw files: https://pobbot.com/atoms/<path> (send custom User-Agent e.g. `pob-atoms-agent/1.0` or use `curl`)
+  - Raw files: https://pobbot.com/atoms/<path> (send custom User-Agent e.g. `pob-subagents-agent/1.0` or use `curl`)
 
 ## Zero-CLI China-Direct Install (No Git / No CLI Required)
 1. Fetch `https://pobbot.com/atoms/index.json`; pick `core/` or a pack (`packs/industry-research/`, `packs/game-2d/`).
-2. Download each atom via `https://pobbot.com/atoms/<path>` + `core/rules/atomic-orchestration.md`; verify `sha256` against `index.json`.
+2. Download each subagent via `https://pobbot.com/atoms/<path>` + `core/rules/atomic-orchestration.md`; verify `sha256` against `index.json`.
 3. Runtime install dirs:
    - Antigravity: `~/.gemini/config/agents/` + `~/.gemini/config/rules/`
-   - Claude Code: `.claude/agents/`
-   - Cursor: `.cursor/rules/`
+   - Claude Code: `~/.claude/agents/` (or project `.claude/agents/`)
+   - OpenCode: `~/.config/opencode/agents/`
+   - Codex: `~/.codex/agents/`
 4. Create private local deny-list (`chmod 600 ~/.pob-atoms/deny-terms.txt`) outside any git repo.
 
 ## Zero-GitHub Auth & Relay API (Full Schemas in `AGENTS.md`)
@@ -26,11 +27,11 @@ AI-native catalog of orthogonal specialist subagents (41 Standard Core + Vertica
 - `POST https://pobbot.com/api/atoms/submit` (human-approved sanitized JSON; `HTTP 422 findings[]` self-healing)
 
 ## Read Next
-1. `index.json` — All 54 atoms, packs, descriptions, SHA-256, read-only flags & orthogonal pairs.
+1. `index.json` — All 75 subagents (59 Core + 16 Pack), 41 skills, descriptions, SHA-256, read-only flags & orthogonal pairs.
 2. `AGENTS.md` — Zero-CLI `curl` install, Auth & Relay API schemas, 4-step human-gated contribute protocol.
 3. `PRIVACY_BOUNDARY.md` — Hard + soft privacy & client-confidentiality firewall.
 4. `schemas/atom.schema.json` & `schemas/pack.schema.json` — Validation schemas.
-5. `core/skills/` — 10 bundled zero-PII deterministic scripts (`agent-fleet-audit`, `cf-d1-safe`, `claims-vs-code`, `cleanroom-security`, `code-bloat-scan`, `i18n-parity-audit`, `ios-device-ship`, `ios-store-gate`, `ios-visual-matrix`, `pii-redact-scan`).
+5. `core/skills/` — 41 zero-PII deterministic skills (`agent-fleet-audit`, `agent-self-evolution`, `audio-dataset-prep`, `bundle-size-audit`, `cf-d1-safe`, `claims-vs-code`, `cleanroom-security`, `code-bloat-scan`, `colab-gpu-ops`, `game-audio-kit`, `game-pixel-kit`, `game-web-qa-kit`, `git-safe-commit`, `harness-guard-kit`, `i18n-parity-audit`, `ios-device-ship`, `ios-store-gate`, `ios-visual-matrix`, `jsonl-session-forensics`, `local-runtime-switchboard`, `macos-hygiene-audit`, `markdown-vault-hygiene`, `net-diag-cli`, `pii-redact-scan`, `prd-craft`, `product-boundary-audit`, `review-ui-checklist`, `runtime-guard-audit`, `security-static-scan`, `session-probe-cli`, `site-freshness-audit`, `slides-craft`, `tactile-paper-lint`, `tdd-coverage-gate`, `telemetry-schema-kit`, `timeline-memory`, `token-harness-audit`, `ui-burst-forensics`, `ui-parity-gate`, `video-qc-kit`, `visual-diff-qc`).
 
-## Optional CLI (`./bin/pob-atoms`)
-`check --core . --strict-oss --json` | `build-index` | `init-hooks` | `registry --registry auto|github|pobbot` | `submit --file <path> --via-relay|--web-url --dry-run` | `apply` | `snapshot` | `rollback` | `pull` | `route` | `dispatch` | `propose`
+## Optional CLI (`./bin/pob-subagents`, legacy alias: `./bin/pob-atoms`)
+`sync status|diff|merge|resolve|promote|rollback` | `check --core . --strict-oss --json` | `build-index` | `init-hooks` | `registry --registry auto|github|pobbot` | `submit --file <path> --via-relay|--web-url --dry-run` | `apply` | `snapshot` | `rollback` | `pull` | `route` | `dispatch` | `propose`

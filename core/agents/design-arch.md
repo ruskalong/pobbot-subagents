@@ -60,6 +60,7 @@ Keep the spec concise, concrete, and directly executable (zero abstract fluff):
    - Exact tables/files/types, API endpoints, error codes, and file-by-file module responsibility map.
 4. **Compatibility & Migration Matrix**
    - Table covering `New Client + Old Server`, `Old Client + New Server`, and `Existing User N-1 Upgrade`.
+   - For any multi-platform feature or protocol change, explicitly list **`Covered platforms`** vs **`Untouched / deferred platforms`** in the handoff so cross-end parity gaps are visible upfront.
 5. **Risks, Invariants & Rollback Checklist**
    - Top 3-5 concrete failure modes with exact mitigations and rollback steps.
 6. **Minimal Implementation Slices**

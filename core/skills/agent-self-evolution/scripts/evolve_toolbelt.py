@@ -55,6 +55,11 @@ _EXAMPLE_DOMAINS = frozenset({"example.com", "example.org", "example.net"})
 _SKILL_SCRIPT_REF_RE = re.compile(
     r"(?:core|packs/[a-z0-9-]+)/skills/([a-z][a-z0-9-]*)/scripts/([A-Za-z0-9_.-]+)"
 )
+_ANY_CLI_SCRIPT_REF_RE = re.compile(
+    r"skills/([a-z][a-z0-9-]*)/scripts/([A-Za-z0-9_.-]+\.(?:py|sh))\b"
+)
+_LINT_SKILL_SUFFIXES = ("-lint", "-gate", "-audit")
+_QA_REVIEW_PREFIXES = ("qa-", "review-")
 _SKIP_DIRS = frozenset({"__pycache__", "_archive", ".git", ".venv", "node_modules"})
 _SKIP_FILES = frozenset({".DS_Store", ".gitkeep"})
 
@@ -506,6 +511,7 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
     # Parse agents for frontmatter skills and direct script refs
     agent_frontmatter_skills: dict[str, set[str]] = {}
     agent_script_refs: dict[str, set[str]] = {}
+    agent_cli_script_pairs: dict[str, set[tuple[str, str]]] = {}
     for slug, _, md_path in agent_entries:
         text = md_path.read_text(encoding="utf-8", errors="replace")
         parsed, _, _ = parse_frontmatter(text)
@@ -522,14 +528,22 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
             refs.add(f"{match.group(1)}/{match.group(2)}")
         agent_script_refs[slug] = refs
 
+        cli_pairs: set[tuple[str, str]] = set()
+        for match in _ANY_CLI_SCRIPT_REF_RE.finditer(text):
+            cli_pairs.add((match.group(1), match.group(2)))
+        agent_cli_script_pairs[slug] = cli_pairs
+
     # Inspect skills & scripts
     skills_report: list[dict[str, Any]] = []
     skills_with_determinism: set[str] = set()
+    skills_with_exec_scripts: set[str] = set()
+    skill_exec_script_names: dict[str, set[str]] = {}
     unbound_skills: list[str] = []
     unbound_scripts: list[str] = []
     scripts_missing_tests: list[str] = []
     scripts_missing_exec_bit: list[str] = []
     scripts_failing_help: list[dict[str, str]] = []
+    scriptless_lint_skill: list[str] = []
     total_scripts = 0
 
     for sk_slug, sk_layer, sk_dir in skill_dirs:
@@ -546,12 +560,15 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
         if is_unbound:
             unbound_skills.append(sk_slug)
 
+        exec_script_names: set[str] = set()
         script_details: list[dict[str, Any]] = []
         for sp in scripts:
             total_scripts += 1
             rel_sp = _safe_rel(sp, core_dir)
             is_sym = sp.is_symlink()
             is_exec = (not is_sym) and bool(sp.stat().st_mode & stat.S_IXUSR)
+            if is_exec and sp.suffix in (".py", ".sh"):
+                exec_script_names.add(sp.name)
             if not is_exec and sp.suffix in (".py", ".sh"):
                 scripts_missing_exec_bit.append(rel_sp)
 
@@ -574,6 +591,12 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
                 }
             )
 
+        skill_exec_script_names[sk_slug] = exec_script_names
+        if exec_script_names:
+            skills_with_exec_scripts.add(sk_slug)
+        elif sk_slug.endswith(_LINT_SKILL_SUFFIXES):
+            scriptless_lint_skill.append(sk_slug)
+
         skills_report.append(
             {
                 "slug": sk_slug,
@@ -582,6 +605,7 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
                 "bound_agents": bound_agents,
                 "is_unbound": is_unbound,
                 "scripts": script_details,
+                "executable_scripts_count": len(exec_script_names),
                 "rule_files_count": len(rule_files),
                 "paired_tests": [_safe_rel(t, core_dir) for t in skill_tests],
             }
@@ -596,6 +620,7 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
     agents_report: list[dict[str, Any]] = []
     script_backed_agents: list[str] = []
     prose_only_agents: list[str] = []
+    zero_script_qa_review_agents: list[str] = []
 
     for slug, layer, md_path in agent_entries:
         bound = sorted(set(agent_bound_skills.get(slug, [])) | agent_frontmatter_skills.get(slug, set()))
@@ -607,6 +632,20 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
         else:
             prose_only_agents.append(slug)
 
+        exec_cli_refs: set[str] = set()
+        for sk in bound:
+            for sp_name in skill_exec_script_names.get(sk, set()):
+                exec_cli_refs.add(f"{sk}/{sp_name}")
+        for ref_sk, ref_file in agent_cli_script_pairs.get(slug, set()):
+            if ref_sk in skill_exec_script_names:
+                if ref_file in skill_exec_script_names[ref_sk]:
+                    exec_cli_refs.add(f"{ref_sk}/{ref_file}")
+            else:
+                exec_cli_refs.add(f"{ref_sk}/{ref_file}")
+
+        if slug.startswith(_QA_REVIEW_PREFIXES) and len(exec_cli_refs) == 0:
+            zero_script_qa_review_agents.append(slug)
+
         agents_report.append(
             {
                 "slug": slug,
@@ -614,7 +653,37 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
                 "path": md_path.relative_to(core_dir).as_posix(),
                 "bound_skills": bound,
                 "script_refs": refs,
+                "executable_cli_scripts_count": len(exec_cli_refs),
                 "classification": "script_backed" if is_script_backed else "prose_only",
+            }
+        )
+
+    zero_script_qa_review_agents.sort()
+    scriptless_lint_skill.sort()
+
+    warnings: list[dict[str, Any]] = []
+    for slug in zero_script_qa_review_agents:
+        warnings.append(
+            {
+                "code": "zero_script_qa_review_agents",
+                "severity": "warning",
+                "target": slug,
+                "message": f"QA/Review agent '{slug}' references 0 executable CLI scripts.",
+                "recommended_action": (
+                    f"Bind or reference at least one executable --json CLI script for '{slug}'."
+                ),
+            }
+        )
+    for sk_slug in scriptless_lint_skill:
+        warnings.append(
+            {
+                "code": "scriptless_lint_skill",
+                "severity": "warning",
+                "target": sk_slug,
+                "message": f"Lint/gate/audit skill '{sk_slug}' has no executable scripts/*.py or scripts/*.sh.",
+                "recommended_action": (
+                    f"Add an executable --json CLI script under scripts/ for '{sk_slug}' with paired tests."
+                ),
             }
         )
 
@@ -638,6 +707,26 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
                 "target": no_exec,
                 "reason": "Script lacks user executable permission (+x).",
                 "recommended_action": f"Run chmod +x {no_exec} and re-validate.",
+            }
+        )
+    for sk_slug in scriptless_lint_skill:
+        candidates.append(
+            {
+                "priority": "P1",
+                "kind": "scriptless_lint_skill",
+                "target": sk_slug,
+                "reason": "Lint/gate/audit skill is missing executable scripts/*.py or scripts/*.sh.",
+                "recommended_action": f"Scaffold and test a deterministic --json CLI script in '{sk_slug}/scripts/'.",
+            }
+        )
+    for slug in zero_script_qa_review_agents:
+        candidates.append(
+            {
+                "priority": "P1",
+                "kind": "zero_script_qa_review_agents",
+                "target": slug,
+                "reason": f"QA/Review agent '{slug}' references 0 executable CLI scripts.",
+                "recommended_action": f"Bind a deterministic --json gate skill to '{slug}'.",
             }
         )
     for sk in unbound_skills:
@@ -699,14 +788,20 @@ def run_audit(core_dir: Path, fail_on_gaps: bool = False) -> dict[str, Any]:
             "scripts_missing_tests_count": len(scripts_missing_tests),
             "scripts_missing_exec_bit_count": len(scripts_missing_exec_bit),
             "scripts_failing_help_count": len(scripts_failing_help),
+            "zero_script_qa_review_agents_count": len(zero_script_qa_review_agents),
+            "scriptless_lint_skill_count": len(scriptless_lint_skill),
+            "warnings_count": len(warnings),
             "hard_errors_count": hard_errors,
         },
+        "warnings": warnings,
         "anomalies": {
             "unbound_skills": unbound_skills,
             "unbound_scripts": unbound_scripts,
             "scripts_missing_tests": scripts_missing_tests,
             "scripts_missing_exec_bit": scripts_missing_exec_bit,
             "scripts_failing_help": scripts_failing_help,
+            "zero_script_qa_review_agents": zero_script_qa_review_agents,
+            "scriptless_lint_skill": scriptless_lint_skill,
         },
         "evolution_candidates": candidates,
         "skills": skills_report,
@@ -1414,8 +1509,11 @@ def _print_human_audit(report: dict[str, Any]) -> None:
         f"script_backed={s['script_backed_agents']} prose_only={s['prose_only_agents']} "
         f"coverage={s['toolbelt_coverage_pct']}% skills={s['total_skills']} "
         f"unbound_skills={s['unbound_skills_count']} scripts={s['total_scripts']} "
-        f"untested_scripts={s['scripts_missing_tests_count']} hard_errors={s['hard_errors_count']}"
+        f"untested_scripts={s['scripts_missing_tests_count']} warnings={s.get('warnings_count', 0)} "
+        f"hard_errors={s['hard_errors_count']}"
     )
+    for warn in report.get("warnings", []):
+        print(f"  [WARN] {warn['code']} -> {warn['target']}: {warn['message']}")
     for cand in report["evolution_candidates"]:
         print(f"  [{cand['priority']}] {cand['kind']} -> {cand['target']}: {cand['reason']}")
 
@@ -1425,7 +1523,10 @@ def _print_human_scaffold(report: dict[str, Any]) -> None:
     for err in report.get("errors", []):
         print(f"  [ERROR] {err}", file=sys.stderr)
     for item in report.get("planned_files", []):
-        print(f"  + {item['path']} ({item['kind']})")
+        if isinstance(item, dict):
+            print(f"  + {item['path']} ({item['kind']})")
+        else:
+            print(f"  + {item}")
 
 
 def _print_human_validate(report: dict[str, Any]) -> None:

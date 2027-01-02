@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "pobbot-atoms-core",
-  "description": "53 product-agnostic Standard Core atoms and 28 zero-PII deterministic skills following the 9-prefix orthogonal grammar.",
+  "description": "59 product-agnostic Standard Core atoms and 41 zero-PII deterministic skills following the 9-prefix orthogonal grammar.",
   "prefixes": [
     "dev",
     "qa",
@@ -19,8 +19,10 @@
   ],
   "agents": [
     "data-ab",
+    "data-audio",
     "data-biz",
     "data-debug",
+    "data-net",
     "data-perf",
     "data-token",
     "design-api",
@@ -43,15 +45,19 @@
     "note-readme",
     "note-slides",
     "note-vault",
+    "ops-apple",
     "ops-aso",
     "ops-cf",
     "ops-ci",
     "ops-clean",
     "ops-demo",
     "ops-feishu",
+    "ops-gpu",
     "ops-mac",
+    "ops-promo",
     "ops-video",
     "qa-admin",
+    "qa-ios-ux",
     "review-appstore",
     "review-code",
     "review-copy",
@@ -75,32 +81,45 @@
   "skills": [
     "agent-fleet-audit",
     "agent-self-evolution",
+    "audio-dataset-prep",
+    "bundle-size-audit",
     "cf-d1-safe",
     "claims-vs-code",
     "cleanroom-security",
     "code-bloat-scan",
+    "colab-gpu-ops",
     "game-audio-kit",
     "game-pixel-kit",
     "game-web-qa-kit",
+    "git-safe-commit",
     "harness-guard-kit",
     "i18n-parity-audit",
     "ios-device-ship",
     "ios-store-gate",
     "ios-visual-matrix",
     "jsonl-session-forensics",
+    "local-runtime-switchboard",
     "macos-hygiene-audit",
     "markdown-vault-hygiene",
+    "net-diag-cli",
     "pii-redact-scan",
     "prd-craft",
     "product-boundary-audit",
+    "review-ui-checklist",
     "runtime-guard-audit",
+    "security-static-scan",
+    "session-probe-cli",
     "site-freshness-audit",
     "slides-craft",
+    "tactile-paper-lint",
     "tdd-coverage-gate",
     "telemetry-schema-kit",
     "timeline-memory",
     "token-harness-audit",
-    "video-qc-kit"
+    "ui-burst-forensics",
+    "ui-parity-gate",
+    "video-qc-kit",
+    "visual-diff-qc"
   ],
   "skill_bindings": {
     "agent-fleet-audit": [
@@ -110,6 +129,14 @@
       "dev-tool",
       "team-audit",
       "team-build"
+    ],
+    "audio-dataset-prep": [
+      "data-audio"
+    ],
+    "bundle-size-audit": [
+      "data-perf",
+      "ops-apple",
+      "qa-ios-ux"
     ],
     "cf-d1-safe": [
       "ops-cf"
@@ -124,6 +151,9 @@
       "design-code",
       "review-code"
     ],
+    "colab-gpu-ops": [
+      "ops-gpu"
+    ],
     "game-audio-kit": [
       "dev-game-audio"
     ],
@@ -136,22 +166,35 @@
       "qa-game-e2e",
       "dev-game-web"
     ],
-    "harness-guard-kit": [],
+    "git-safe-commit": [
+      "dev-tool",
+      "ops-apple",
+      "ops-ci"
+    ],
+    "harness-guard-kit": [
+      "data-token",
+      "team-lead"
+    ],
     "i18n-parity-audit": [
       "review-lang"
     ],
     "ios-device-ship": [
-      "dev-game-apple"
+      "dev-game-apple",
+      "ops-apple"
     ],
     "ios-store-gate": [
       "review-appstore"
     ],
     "ios-visual-matrix": [
       "qa-game-e2e",
+      "qa-ios-ux",
       "review-ui"
     ],
     "jsonl-session-forensics": [
       "data-debug"
+    ],
+    "local-runtime-switchboard": [
+      "ops-mac"
     ],
     "macos-hygiene-audit": [
       "ops-mac",
@@ -159,6 +202,10 @@
     ],
     "markdown-vault-hygiene": [
       "note-vault"
+    ],
+    "net-diag-cli": [
+      "data-net",
+      "ops-apple"
     ],
     "pii-redact-scan": [
       "ops-clean"
@@ -170,8 +217,26 @@
     "product-boundary-audit": [
       "review-scope"
     ],
+    "review-ui-checklist": [
+      "review-ui"
+    ],
     "runtime-guard-audit": [
       "review-runtime"
+    ],
+    "security-static-scan": [
+      "dev-game-web",
+      "review-security"
+    ],
+    "session-probe-cli": [
+      "data-net",
+      "data-perf",
+      "dev-game-pixel",
+      "dev-game-web",
+      "dev-tool",
+      "ops-cf",
+      "qa-ios-ux",
+      "review-security",
+      "review-ui"
     ],
     "site-freshness-audit": [
       "review-truth"
@@ -179,6 +244,9 @@
     "slides-craft": [
       "note-slides",
       "review-slides"
+    ],
+    "tactile-paper-lint": [
+      "review-ui"
     ],
     "tdd-coverage-gate": [
       "dev-game-3ds",
@@ -192,17 +260,37 @@
       "dev-tool"
     ],
     "telemetry-schema-kit": [
+      "data-perf",
       "design-money",
       "qa-admin"
     ],
-    "timeline-memory": [],
+    "timeline-memory": [
+      "team-build",
+      "team-lead"
+    ],
     "token-harness-audit": [
       "data-token",
       "review-trace"
     ],
+    "ui-burst-forensics": [
+      "data-perf",
+      "qa-game-e2e",
+      "qa-ios-ux",
+      "review-ui"
+    ],
+    "ui-parity-gate": [
+      "qa-ios-ux",
+      "review-ui"
+    ],
     "video-qc-kit": [
+      "ops-promo",
       "ops-video",
       "review-video"
+    ],
+    "visual-diff-qc": [
+      "dev-game-pixel",
+      "qa-ios-ux",
+      "review-ui"
     ]
   },
   "orthogonal_pairs": [
@@ -245,14 +333,16 @@
     {
       "producers": [
         "ops-video",
-        "ops-demo"
+        "ops-demo",
+        "ops-promo"
       ],
       "verifiers": [
         "review-story",
         "review-video",
-        "ops-clean"
+        "ops-clean",
+        "review-copy"
       ],
-      "contract": "Promo and release videos pass independent storyboard, frame-by-frame video QA, and privacy sanitization gates."
+      "contract": "Feature promo packs, release demos, and launch videos pass independent copy, storyboard, frame-by-frame video QA, and privacy sanitization gates."
     },
     {
       "producers": [
@@ -364,10 +454,32 @@
     },
     {
       "producers": [
+        "ops-gpu"
+      ],
+      "verifiers": [
+        "data-ab",
+        "ops-clean"
+      ],
+      "contract": "Cloud GPU training artifacts exported by ops-gpu pass SHA-256 verification, zero-session FinOps closeout, and independent offline A/B evaluation by data-ab before any production promotion."
+    },
+    {
+      "producers": [
+        "ops-apple"
+      ],
+      "verifiers": [
+        "review-appstore",
+        "qa-ios-ux",
+        "review-ready"
+      ],
+      "contract": "Apple device direct installs, TestFlight uploads, and notarized DMG deliveries run by ops-apple pass independent compliance, UX QA, and ship-readiness gates."
+    },
+    {
+      "producers": [
         "team-lead"
       ],
       "verifiers": [
         "qa-admin",
+        "qa-ios-ux",
         "review-code",
         "review-security",
         "review-truth",

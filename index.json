@@ -13,15 +13,15 @@
     "team"
   ],
   "counts": {
-    "core_atoms": 53,
+    "core_atoms": 59,
     "pack_atoms": 16,
     "packs": 2,
-    "total_atoms": 69,
-    "skills": 29
+    "total_atoms": 75,
+    "skills": 41
   },
   "core_manifest": {
     "path": "core/manifest.json",
-    "sha256": "f1a2828f499ea3ba1f33a6b322f72cbeab988e0faed640cae8929abdb81c4aab"
+    "sha256": "9e5e8c4a7d6032b9ebe2426c5e783de3f0a00dc73dfafa7677105f42d7c6132d"
   },
   "skill_bindings": {
     "agent-fleet-audit": [
@@ -31,6 +31,14 @@
       "dev-tool",
       "team-audit",
       "team-build"
+    ],
+    "audio-dataset-prep": [
+      "data-audio"
+    ],
+    "bundle-size-audit": [
+      "data-perf",
+      "ops-apple",
+      "qa-ios-ux"
     ],
     "cf-d1-safe": [
       "ops-cf"
@@ -45,6 +53,9 @@
       "design-code",
       "review-code"
     ],
+    "colab-gpu-ops": [
+      "ops-gpu"
+    ],
     "game-audio-kit": [
       "dev-game-audio"
     ],
@@ -57,22 +68,35 @@
       "qa-game-e2e",
       "review-ui"
     ],
-    "harness-guard-kit": [],
+    "git-safe-commit": [
+      "dev-tool",
+      "ops-apple",
+      "ops-ci"
+    ],
+    "harness-guard-kit": [
+      "data-token",
+      "team-lead"
+    ],
     "i18n-parity-audit": [
       "review-lang"
     ],
     "ios-device-ship": [
-      "dev-game-apple"
+      "dev-game-apple",
+      "ops-apple"
     ],
     "ios-store-gate": [
       "review-appstore"
     ],
     "ios-visual-matrix": [
       "qa-game-e2e",
+      "qa-ios-ux",
       "review-ui"
     ],
     "jsonl-session-forensics": [
       "data-debug"
+    ],
+    "local-runtime-switchboard": [
+      "ops-mac"
     ],
     "macos-hygiene-audit": [
       "data-perf",
@@ -80,6 +104,10 @@
     ],
     "markdown-vault-hygiene": [
       "note-vault"
+    ],
+    "net-diag-cli": [
+      "data-net",
+      "ops-apple"
     ],
     "pii-redact-scan": [
       "ops-clean"
@@ -91,8 +119,26 @@
     "product-boundary-audit": [
       "review-scope"
     ],
+    "review-ui-checklist": [
+      "review-ui"
+    ],
     "runtime-guard-audit": [
       "review-runtime"
+    ],
+    "security-static-scan": [
+      "dev-game-web",
+      "review-security"
+    ],
+    "session-probe-cli": [
+      "data-net",
+      "data-perf",
+      "dev-game-pixel",
+      "dev-game-web",
+      "dev-tool",
+      "ops-cf",
+      "qa-ios-ux",
+      "review-security",
+      "review-ui"
     ],
     "site-freshness-audit": [
       "review-truth"
@@ -100,6 +146,9 @@
     "slides-craft": [
       "note-slides",
       "review-slides"
+    ],
+    "tactile-paper-lint": [
+      "review-ui"
     ],
     "tdd-coverage-gate": [
       "dev-game-3ds",
@@ -113,17 +162,37 @@
       "dev-tool"
     ],
     "telemetry-schema-kit": [
+      "data-perf",
       "design-money",
       "qa-admin"
     ],
-    "timeline-memory": [],
+    "timeline-memory": [
+      "team-build",
+      "team-lead"
+    ],
     "token-harness-audit": [
       "data-token",
       "review-trace"
     ],
+    "ui-burst-forensics": [
+      "data-perf",
+      "qa-game-e2e",
+      "qa-ios-ux",
+      "review-ui"
+    ],
+    "ui-parity-gate": [
+      "qa-ios-ux",
+      "review-ui"
+    ],
     "video-qc-kit": [
+      "ops-promo",
       "ops-video",
       "review-video"
+    ],
+    "visual-diff-qc": [
+      "dev-game-pixel",
+      "qa-ios-ux",
+      "review-ui"
     ]
   },
   "skills": [
@@ -144,6 +213,12 @@
           "sha256": "24e03c4352a73b68e04442bfc5ca87db40ed467a64dc79537df2926529f094c7",
           "kind": "script",
           "executable": true
+        },
+        {
+          "path": "core/skills/agent-fleet-audit/tests/test_audit_agent_fleet.py",
+          "sha256": "dfc45aa2b6bc993e9632a45dcb7ef89428cd3fcf500b82fd4a31cceb9644aa64",
+          "kind": "script",
+          "executable": true
         }
       ]
     },
@@ -155,13 +230,71 @@
       "files": [
         {
           "path": "core/skills/agent-self-evolution/SKILL.md",
-          "sha256": "617a0101119b08c0c16d8745ca042a80fa99ce27e00aaa5bbd303aff032053f6",
+          "sha256": "c703a6586cfeec139b9c9a1652a29afffd9385a4c2ea4f0038cc02f7f0e5581d",
           "kind": "doc",
           "executable": false
         },
         {
           "path": "core/skills/agent-self-evolution/scripts/evolve_toolbelt.py",
-          "sha256": "e79b4efc972edb46d7668a31f87fa98d026000138a7d818a1f160e0459d0ade9",
+          "sha256": "e355d8aab90960cf4ec7e262a55603d7135e6bcea0dd444c57fb4a7aa1c10e78",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/agent-self-evolution/tests/test_evolve_toolbelt.py",
+          "sha256": "88ae090e3164fb32f4b7211ac963582e508d06c6e082fc86b16f8c555bbb366f",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "audio-dataset-prep",
+      "layer": "core",
+      "pack": null,
+      "description": "Audio dataset prep CLI (--json): WAV export, filtering, PII scrub, anti-drift reels, gold merge, FunASR/Whisper/TTS JSONL split, and integrity gates.",
+      "files": [
+        {
+          "path": "core/skills/audio-dataset-prep/SKILL.md",
+          "sha256": "a74a188513fc3166db8099fa5317aadf2fa1b229f6877965ae1be65e8e260497",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/audio-dataset-prep/scripts/audio_dataset_prep.py",
+          "sha256": "ba4804790098d0bd80cca5a1cf2b22712ad0c135540480a5ac1b6cdea6012fdf",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/audio-dataset-prep/tests/test_audio_dataset_prep.py",
+          "sha256": "cf727b5f2ec0967c55c90e7f30e5704c34acd760b928b48e37b0b535ad969ac4",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "bundle-size-audit",
+      "layer": "core",
+      "pack": null,
+      "description": "Zero-dependency stdlib --json CLI for bundle size audits, Cargo bans, size ratchets, and static iOS memory-hazard linting.",
+      "files": [
+        {
+          "path": "core/skills/bundle-size-audit/SKILL.md",
+          "sha256": "8ba163c3f2ad8c5f25ece0afc617f991d0980218f03a9211ef60488847c0918e",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/bundle-size-audit/scripts/bundle_size_audit.py",
+          "sha256": "4e4311042716bfd372ead938593d447fc68fe7d317ba4a5deca698b9b15d1565",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/bundle-size-audit/tests/test_bundle_size_audit.py",
+          "sha256": "76058eaf8767b34c4610134d35fa74969b29609954d90369591c3e4cdf69d84f",
           "kind": "script",
           "executable": true
         }
@@ -184,6 +317,12 @@
           "sha256": "86b2ae134a64969f463efd349a9970bca7410b67aa02adade7b03dff1a446579",
           "kind": "script",
           "executable": true
+        },
+        {
+          "path": "core/skills/cf-d1-safe/tests/test_cf_d1_safe_exec.py",
+          "sha256": "9b0b141758a3a9cae02ed468632e86d45663bb8571398b4850271cc6882a5b71",
+          "kind": "script",
+          "executable": true
         }
       ]
     },
@@ -202,6 +341,12 @@
         {
           "path": "core/skills/claims-vs-code/scripts/check_claims_vs_code.py",
           "sha256": "02a8881441b33575eea0e2ad4e5c6cf07ffe790639fedd6214c3b033e5c565b7",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/claims-vs-code/tests/test_check_claims_vs_code.py",
+          "sha256": "7da2e329aded6d9648007ff6aaecba8246a7b97c211c3904c22f98e18a4afa26",
           "kind": "script",
           "executable": true
         }
@@ -224,6 +369,12 @@
           "sha256": "bfca386818fcb405ce44531efde8dd97d2d3978f832270071a362d1a45790466",
           "kind": "script",
           "executable": true
+        },
+        {
+          "path": "core/skills/cleanroom-security/tests/test_cleanroom_audit.py",
+          "sha256": "ec298802a890a82f1c20ff41186f95f802eb23ef52c66f5d3c411b7d764fd85b",
+          "kind": "script",
+          "executable": true
         }
       ]
     },
@@ -242,6 +393,38 @@
         {
           "path": "core/skills/code-bloat-scan/scripts/scan_code_bloat.py",
           "sha256": "d0d2b8140bf210bff6f2fad0cd087cd86ecd00e48d6479e60ab8b52aa0e44f44",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/code-bloat-scan/tests/test_scan_code_bloat.py",
+          "sha256": "da1f5c53745105fe947ee10ea11ebff14565535a954dbd4210905efaa0195228",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "colab-gpu-ops",
+      "layer": "core",
+      "pack": null,
+      "description": "Colab GPU FinOps & artifact CLI (--json): zero-traffic network gate, notebook check, auto-unassign, safe tar/SHA-256 verify, and session ledger.",
+      "files": [
+        {
+          "path": "core/skills/colab-gpu-ops/SKILL.md",
+          "sha256": "a9381a3651b225ab9f3a42c9935dad5374904cb9c2cb51730af2fafeae04b87f",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/colab-gpu-ops/scripts/colab_gpu_ops.py",
+          "sha256": "6ca998e4eb8500a603f8678b616b6a7ce6db4469d8b1c11bcc526b13cd3c686e",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/colab-gpu-ops/tests/test_colab_gpu_ops.py",
+          "sha256": "87aaab0357580cdc0111ffef3ec235d17edffac49eea15bcfa123466f21e24d6",
           "kind": "script",
           "executable": true
         }
@@ -319,7 +502,33 @@
         },
         {
           "path": "core/skills/game-web-qa-kit/tests/test_game_web_qa_kit.py",
-          "sha256": "e3391b3260faf5759e05cfcf22cc4b39596c146ee45051e90df34ba07233d66a",
+          "sha256": "2942e755dafae11e301cdef2fbf36047894971d353c83b80347ee28623502583",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "git-safe-commit",
+      "layer": "core",
+      "pack": null,
+      "description": "Zero-dependency stdlib --json CLI for allowlist-only Git preflight, staged diff secret hygiene, and safe local commits without pushing.",
+      "files": [
+        {
+          "path": "core/skills/git-safe-commit/SKILL.md",
+          "sha256": "18531e4c92005695c21bd0f80af393d80f23bf641286ce9453159e1c005ef662",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/git-safe-commit/scripts/git_safe_commit.py",
+          "sha256": "7958e7e9c040b230cb62a198000fa87f7b13ce144342e082eb81d36213be09bb",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/git-safe-commit/tests/test_git_safe_commit.py",
+          "sha256": "feb56a579d8fa4437bd33dcc5a31363da843c4897b5579ac54e0275806d10bbd",
           "kind": "script",
           "executable": true
         }
@@ -380,6 +589,12 @@
           "sha256": "5fe4179d1e0fd0cee16ad8d8b6a94a2e3049afd67c3c9d6df268028645080161",
           "kind": "script",
           "executable": true
+        },
+        {
+          "path": "core/skills/i18n-parity-audit/tests/test_audit_i18n_parity.py",
+          "sha256": "865ba32b5ecaa8130d3cc9017592807eab559c678004309a2be8e68a84993f61",
+          "kind": "script",
+          "executable": true
         }
       ]
     },
@@ -398,6 +613,12 @@
         {
           "path": "core/skills/ios-device-ship/scripts/ios_devicectl_ship.sh",
           "sha256": "17fa39ff3c340c2999108aae1cff55e380543f6cfb2629a138a7581f84fdb8df",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/ios-device-ship/tests/test_ios_devicectl_ship.py",
+          "sha256": "19c5ef0d2202810e081b4dc153020eb380b51267d4dfb3fea9dd3c53852d08e9",
           "kind": "script",
           "executable": true
         }
@@ -420,6 +641,12 @@
           "sha256": "3f6d088f4efbd3a20c841e9c8e6f50b083f18cd41fc1492f6f6c8216554f788e",
           "kind": "script",
           "executable": true
+        },
+        {
+          "path": "core/skills/ios-store-gate/tests/test_audit_ios_store_gate.py",
+          "sha256": "6c9bcb98d2cd751ee47ecf0d7bba250f2401745d594f27e8820ad9f62e928f3a",
+          "kind": "script",
+          "executable": true
         }
       ]
     },
@@ -427,17 +654,35 @@
       "name": "ios-visual-matrix",
       "layer": "core",
       "pack": null,
-      "description": "Capture iOS simulator screenshot matrices across devices, appearances, and locales with blank-frame detection and JSON reports.",
+      "description": "Capture iOS simulator screenshot matrices and profile apps with xcrun xctrace flame summaries, hang thresholds, and JSON reports.",
       "files": [
         {
           "path": "core/skills/ios-visual-matrix/SKILL.md",
-          "sha256": "e5c0f07d6a2c896ff89bac87b29b8f90ef48fda6c67a6f7e29a75737152e32ac",
+          "sha256": "39293376238b9a488bd409d033d25231451f346c5ca10776b88b55be1d45ba48",
           "kind": "doc",
           "executable": false
         },
         {
           "path": "core/skills/ios-visual-matrix/scripts/ios_sim_matrix.py",
-          "sha256": "32effa0fa8be94a345b6bcb7e29eb26367f1e44c822f1d753a783007e447d87f",
+          "sha256": "a694281a70cc9f22da879885810cd77e62111ea173f453e1b56ccca418b11dbb",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/ios-visual-matrix/scripts/ios_xctrace_profile.py",
+          "sha256": "6b50b1af4f60726b6c4c062bbd73c96bb2bf12228b94bb459a51d1e822bcaa57",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/ios-visual-matrix/tests/test_ios_sim_matrix.py",
+          "sha256": "818f53700ca826c171fdb5c22b3b69c833cd4f49eb3707ac4fbc49cdec2c1284",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/ios-visual-matrix/tests/test_ios_xctrace_profile.py",
+          "sha256": "07febd6b4833911e6de595ce2c80f4159a3d369761fdae7a3562a4f0fe83c22a",
           "kind": "script",
           "executable": true
         }
@@ -458,6 +703,38 @@
         {
           "path": "core/skills/jsonl-session-forensics/scripts/inspect_jsonl_session.py",
           "sha256": "3b8e99e40f51d10717ed715101e257bd3136482effab42dea26675f321193f28",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/jsonl-session-forensics/tests/test_inspect_jsonl_session.py",
+          "sha256": "50740130eca80d3b3bbaca0b2edb7a33370e8d0ca0897bde837ec876e44199f0",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "local-runtime-switchboard",
+      "layer": "core",
+      "pack": null,
+      "description": "Zero-dependency stdlib --json CLI for atomic config backup/rollback, proxy rule patching with auto-rollback, binary install, and app status.",
+      "files": [
+        {
+          "path": "core/skills/local-runtime-switchboard/SKILL.md",
+          "sha256": "cdad8645bea34933b7e4e285a57e6f85c827be8200e5d716bdd3f084d67be46a",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/local-runtime-switchboard/scripts/runtime_switchboard.py",
+          "sha256": "d3b06f53b50e4e383c8b623e9c80629651d21566584008a62a2891fc7a9bd563",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/local-runtime-switchboard/tests/test_runtime_switchboard.py",
+          "sha256": "728987e0f8b54a960ff2feb47ea53e059a4d1fadd20574ae2936e46754cfd63d",
           "kind": "script",
           "executable": true
         }
@@ -516,6 +793,32 @@
       ]
     },
     {
+      "name": "net-diag-cli",
+      "layer": "core",
+      "pack": null,
+      "description": "Zero-dependency stdlib --json CLI for network env, DNS/TCP/TLS/HTTP/WS probes, LAN checks, log-storm, subscribe-audit, and triage.",
+      "files": [
+        {
+          "path": "core/skills/net-diag-cli/SKILL.md",
+          "sha256": "caefe01fd12176b4ab013dcc0cb602106983129ae4aabe468921caeebb21313d",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/net-diag-cli/scripts/net_diag.py",
+          "sha256": "6ba54f39f835b2faded5df343a518e6ba8c81764a350beb15b7ec2273ffedf49",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/net-diag-cli/tests/test_net_diag.py",
+          "sha256": "fc9cea001ca73e11197cb95ab157d90bbb9b20f57dabadad0720b1ccb2b10c64",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
       "name": "pii-redact-scan",
       "layer": "core",
       "pack": null,
@@ -530,6 +833,12 @@
         {
           "path": "core/skills/pii-redact-scan/scripts/redact_and_scan_pii.py",
           "sha256": "31a159edaf0f32bc569ea0c673480ad735b6b5b79da4fab2ca35fec6abd4c69e",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/pii-redact-scan/tests/test_redact_and_scan_pii.py",
+          "sha256": "300e8817fccfb0e237df39b25c62626b5da204affe1e8e64ea3075998dd57906",
           "kind": "script",
           "executable": true
         }
@@ -584,6 +893,26 @@
           "sha256": "91e430d5481b6e2c438becb21c6c712a7bb29dc9fcebbb6b452181947e2bfe2d",
           "kind": "script",
           "executable": true
+        },
+        {
+          "path": "core/skills/product-boundary-audit/tests/test_audit_product_boundary.py",
+          "sha256": "172c9fa12299e870ea5d75ec36960eb12cccce26c06bcab774551b0597db46c1",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "review-ui-checklist",
+      "layer": "core",
+      "pack": null,
+      "description": "On-demand detailed UI review checklists, color tokens, 4px optical spacing, chart scales, marketing 4x gate, and CLI recipes for review-ui.",
+      "files": [
+        {
+          "path": "core/skills/review-ui-checklist/SKILL.md",
+          "sha256": "69cc10a1dc135c7631046b4ca9f54dfc674b63846a325e2494fb8c246751bfcc",
+          "kind": "doc",
+          "executable": false
         }
       ]
     },
@@ -608,6 +937,64 @@
         {
           "path": "core/skills/runtime-guard-audit/tests/test_audit_runtime_guard.py",
           "sha256": "f3e87ad385620c9859acd36b6036f1df817468f5eb65a5ab6bbfa860f2851105",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "security-static-scan",
+      "layer": "core",
+      "pack": null,
+      "description": "Deterministic stdlib --json static security scanner for auth, injection, SSRF/redirect, secret/log leaks, and path traversal across JS/TS/Py/Rust/HTML.",
+      "files": [
+        {
+          "path": "core/skills/security-static-scan/SKILL.md",
+          "sha256": "f025ce93c50a6885933ecd97a02922300ce837c34a0408b9c1d4deb188206a73",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/security-static-scan/scripts/security_static_scan.py",
+          "sha256": "d93bf0a849150912439f82a1ea902a077636b6bd500ed422385fc262e4cd44e2",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/security-static-scan/tests/test_security_static_scan.py",
+          "sha256": "deb52c39da366b4f3427aa6dfb3260b052eb5061cb071d653e865c7b681d514f",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "session-probe-cli",
+      "layer": "core",
+      "pack": null,
+      "description": "Deterministic stdlib --json CLI for verify gates, symbol indexing, log tailing, static scans, dist budgets, ports, trees, and session telemetry.",
+      "files": [
+        {
+          "path": "core/skills/session-probe-cli/SKILL.md",
+          "sha256": "258eb4cab6dd4d0a067b0a6b5d80a752bcbce8b75bad87c5c87165e2ad22c79f",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/session-probe-cli/scripts/session_probe.py",
+          "sha256": "bb2553e02d9e8c1612fe6dfe43f4cd3c276df2b09765734109ac971e13a2b4be",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/session-probe-cli/tests/test_session_probe.py",
+          "sha256": "434e16119612fd00ee73411954bd8091ca5f7c0c4864edfa44850a8db7877b3e",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/session-probe-cli/tests/test_symbols.py",
+          "sha256": "36702ee3acd92a68654e05a29aebbd93c6b20504441a6c29fcf4f79aba13ad1d",
           "kind": "script",
           "executable": true
         }
@@ -693,7 +1080,7 @@
       "name": "tactile-paper-lint",
       "layer": "core",
       "pack": null,
-      "description": "Deterministic ast-grep (Rust/Tree-sitter) AST lint rules for SwiftUI and Web (JS/HTML/CSS) Tactile Paper UI discipline, CSP safety, and Reduce Motion checks.",
+      "description": "Zero-dep stdlib --json CLI and ast-grep rules for Web CSS/JS and SwiftUI Tactile Paper discipline, dark-mode contrast, CSP, and sheet theme safety.",
       "files": [
         {
           "path": "core/skills/tactile-paper-lint/README.md",
@@ -703,7 +1090,7 @@
         },
         {
           "path": "core/skills/tactile-paper-lint/SKILL.md",
-          "sha256": "12792e23b0517a7db667206a29abf29021895fa0f501b41d03c5c5eeb21f4d61",
+          "sha256": "6e16d02d91c14573f15f5f9f2f0f1630fbae4a93673dadfd357f4e455162e022",
           "kind": "doc",
           "executable": false
         },
@@ -720,10 +1107,22 @@
           "executable": false
         },
         {
+          "path": "core/skills/tactile-paper-lint/scripts/tactile_paper_lint.py",
+          "sha256": "020a9e3d204b93eb1790383767f04b7161c75a08466d9ca11fc6087eeb2b709e",
+          "kind": "script",
+          "executable": true
+        },
+        {
           "path": "core/skills/tactile-paper-lint/sgconfig.yml",
           "sha256": "e17c8a849ddf7d1b931be05f10bfd3c11a4fd3adbb9db1425a7b8b449e95c185",
           "kind": "doc",
           "executable": false
+        },
+        {
+          "path": "core/skills/tactile-paper-lint/tests/test_tactile_paper_lint.py",
+          "sha256": "8f9319edeee89d1c824cabf851271bc2248c57fa341771f256b5d5172d7b4b25",
+          "kind": "script",
+          "executable": true
         }
       ]
     },
@@ -741,13 +1140,13 @@
         },
         {
           "path": "core/skills/tdd-coverage-gate/scripts/measure_coverage.py",
-          "sha256": "255672f9541030c09031b3defff28b94360f2356b184f485826830a1209aa2f8",
+          "sha256": "12384bbb30f9aeb6a6493ed812b5ae3ece6f306e5c24602b9d1dbfbd1968dc1f",
           "kind": "script",
           "executable": true
         },
         {
           "path": "core/skills/tdd-coverage-gate/tests/test_tdd_coverage_gate.py",
-          "sha256": "7331c9441ea3786258468c1c54fcded7f9d835522af1995f8985998b58ddad68",
+          "sha256": "ab21b1f1fdec0666a9afe02d30f23aefeaa55301289cd95c19689af80b5dc387",
           "kind": "script",
           "executable": true
         }
@@ -761,7 +1160,7 @@
       "files": [
         {
           "path": "core/skills/telemetry-schema-kit/SKILL.md",
-          "sha256": "671db56138a432f978c4cd1e68c79a8effa96942b50d55b3c6a5dcd39f37b4a9",
+          "sha256": "30b94707e94ea1818040edf1f5491e34e3428dce35e6bfb671d3f5c72b9da65a",
           "kind": "doc",
           "executable": false
         },
@@ -773,13 +1172,13 @@
         },
         {
           "path": "core/skills/telemetry-schema-kit/scripts/audit_telemetry_schema.py",
-          "sha256": "8c75740e812a940540d1e498ba1b94d7f8e2a4d470dfdef038fc10f5deaf649a",
+          "sha256": "020bb54bf16a05be42c4f185782d301d8f0a971ea66659a1ccfabee11e578656",
           "kind": "script",
           "executable": true
         },
         {
           "path": "core/skills/telemetry-schema-kit/tests/test_telemetry_schema_kit.py",
-          "sha256": "2162d5c9fd964086dcae1ac9d0690e408d31237f3ba062d25056199f7e0437d1",
+          "sha256": "e000443b44ab9bc744ab60efd7abfda57e23a1be319a59daff0a30a3edd37d98",
           "kind": "script",
           "executable": true
         }
@@ -815,17 +1214,17 @@
       "name": "token-harness-audit",
       "layer": "core",
       "pack": null,
-      "description": "Deterministic JSONL session token, cache-cliff, subagent-tree, dispatch-trace, harness-waste, and daily cross-host token report CLIs with --json.",
+      "description": "Deterministic JSONL token, cache-cliff, dispatch-trace, daily report, and <=16 KiB session-diagnosis CLIs with 6-class methodology.",
       "files": [
         {
           "path": "core/skills/token-harness-audit/SKILL.md",
-          "sha256": "5c77952a20d896eede106f6980771408c3a00aaf3e204711f88bddbc456b0340",
+          "sha256": "c673d687824c1cf0421af3eda2eb5b761529a4bb6744b52163ef190ce4e0512e",
           "kind": "doc",
           "executable": false
         },
         {
           "path": "core/skills/token-harness-audit/scripts/analyze_session_tokens.py",
-          "sha256": "9274fa75227c28938baa722f854369152445355ba64b450bc29fbabd56f11a71",
+          "sha256": "1d60175069dd47f92a9d2211c0e131fbe73f22de9454cbd7b2459b01b2807611",
           "kind": "script",
           "executable": true
         },
@@ -838,6 +1237,64 @@
         {
           "path": "core/skills/token-harness-audit/tests/test_analyze_session_tokens.py",
           "sha256": "c87f374e5ac3fc28e9d0a574540e38b984bca3c8c5519587eef305e3afa54763",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/token-harness-audit/tests/test_diagnosis_mode.py",
+          "sha256": "a2c0ec5394b40402da440e217d23c66fd470fa375a0c05f017480b8762f738df",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "ui-burst-forensics",
+      "layer": "core",
+      "pack": null,
+      "description": "Zero-dependency PNG burst forensics CLI (--json): detects transient blank/white-screen flashes, vertical scroll oscillation reversals, and diff bounding boxes.",
+      "files": [
+        {
+          "path": "core/skills/ui-burst-forensics/SKILL.md",
+          "sha256": "18daeb922fad369059abd9151dbf71ef0d3e320fe77612fd6e42a359e5620975",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/ui-burst-forensics/scripts/ui_burst_probe.py",
+          "sha256": "71ec984713ab1d9edab1e11a5f23053314603793154ec9005174db111084bcd8",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/ui-burst-forensics/tests/test_ui_burst_probe.py",
+          "sha256": "80d37276e8667f620c5c524b7505c5ae1da8585e865861e96e14e889037c6f19",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "ui-parity-gate",
+      "layer": "core",
+      "pack": null,
+      "description": "Zero-dependency stdlib --json CLI enforcing declarative UI parity contracts: forbidden theme hides, required prop propagation, and Web/iOS capability pairs.",
+      "files": [
+        {
+          "path": "core/skills/ui-parity-gate/SKILL.md",
+          "sha256": "26afef57b49527ed5a7e2dd1c7404f96fe2d2759b6c1151662de2b8bf1ea7450",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/ui-parity-gate/scripts/ui_parity_gate.py",
+          "sha256": "160f3055dccb9888f5fa5096eff476990942e647c6c85f09a994f835d32deddf",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/ui-parity-gate/tests/test_ui_parity_gate.py",
+          "sha256": "b5c93f9283bbccfa139c88ae939e162656ff5be104e1286c02a3ff81c7470e71",
           "kind": "script",
           "executable": true
         }
@@ -864,6 +1321,56 @@
         {
           "path": "core/skills/video-qc-kit/tests/test_video_qc_kit.py",
           "sha256": "af42ab350c28ce05853a643c8d5ffd449df54d2988040b07ca2d4bd91923e3be",
+          "kind": "script",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "name": "visual-diff-qc",
+      "layer": "core",
+      "pack": null,
+      "description": "Deterministic stdlib --json CLI for pixel/alpha/grid/OLED QC, crop bounds, HUD occlusion, WCAG contrast, diff bboxes, and session replay.",
+      "files": [
+        {
+          "path": "core/skills/visual-diff-qc/SKILL.md",
+          "sha256": "6b4943377ddf38c75b2223cd3a3a60f7ca616d05af5f879195eb78c8f7feb7e6",
+          "kind": "doc",
+          "executable": false
+        },
+        {
+          "path": "core/skills/visual-diff-qc/scripts/run.py",
+          "sha256": "68760c96ff561bfca778d2980d49b61f459a68e352252aef0f4cba304e20929d",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/visual-diff-qc/scripts/visual_diff_qc.py",
+          "sha256": "fb4b702cf2794c23bfb091d0eeafdd7305cae9b0fab9bbc4f6a5c824dbda1c3f",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/visual-diff-qc/tests/test_visual_diff_qc.py",
+          "sha256": "5b58da3bf488e783b40656e46c5476c6de0db6552c4d31e1ee0d7af92d7a9f09",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/visual-diff-qc/tests/test_visual_diff_qc_v2.py",
+          "sha256": "df955f64614161abf9601c014629a961fed3e9e282e36ba25c1c58d855890323",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/visual-diff-qc/tests/test_visual_diff_qc_v3.py",
+          "sha256": "195c79bd200bd09a30fbfea9b416a6a5234fbcd941e748efe4e8eee7bc895112",
+          "kind": "script",
+          "executable": true
+        },
+        {
+          "path": "core/skills/visual-diff-qc/tests/test_visual_diff_qc_v4.py",
+          "sha256": "0dcdfef5a38cf73ad8139507524f5145931dfff9304aebd11c71ebd80fc549c9",
           "kind": "script",
           "executable": true
         }
@@ -1003,10 +1510,27 @@
       "read_only": false,
       "description": "Product self-evolution & A/B experimentation engineer. Runs offline replays on real local/prod data with pre-registered guardrails; ships only passing gains.",
       "description_bytes": 157,
-      "orthogonal_pairs": [],
+      "orthogonal_pairs": [
+        "ops-gpu"
+      ],
       "skills": [],
       "path": "core/agents/data-ab.md",
       "sha256": "9ea7f273f37c77f3e335244da3927bb184ca5cb23c0b682710f606591b0136d9"
+    },
+    {
+      "slug": "data-audio",
+      "prefix": "data",
+      "layer": "core",
+      "pack": null,
+      "read_only": false,
+      "description": "Builds speech/audio ML datasets: 16k/24k WAV, SNR/speaker filter, PII scrub, anti-drift reels, gold JSONL & leak gates; no app code, weights, or training.",
+      "description_bytes": 154,
+      "orthogonal_pairs": [],
+      "skills": [
+        "audio-dataset-prep"
+      ],
+      "path": "core/agents/data-audio.md",
+      "sha256": "157987eafe5efa1b1faf14d1144620d81a4d723867f6bc914f706a197f6923db"
     },
     {
       "slug": "data-biz",
@@ -1037,7 +1561,23 @@
         "jsonl-session-forensics"
       ],
       "path": "core/agents/data-debug.md",
-      "sha256": "6895b15e4dd3819dafccf93317982b7d274a1c9679216a25a3bcfea676e7c9f7"
+      "sha256": "810e0e58a10af3320c853086f5db8e1d57e249afe365d27a5e695858e49e9e89"
+    },
+    {
+      "slug": "data-net",
+      "prefix": "data",
+      "layer": "core",
+      "pack": null,
+      "read_only": true,
+      "description": "Strictly READ-ONLY network & connectivity forensics. Probes DNS/fake-IP, VPN/utun, proxy, TLS/WS TTFB, LAN/Tailscale & reconnect log storms; no edits.",
+      "description_bytes": 150,
+      "orthogonal_pairs": [],
+      "skills": [
+        "net-diag-cli",
+        "session-probe-cli"
+      ],
+      "path": "core/agents/data-net.md",
+      "sha256": "e312018688a616b1925e96174bda6f033b8ae15221d49c2429256810ba96293c"
     },
     {
       "slug": "data-perf",
@@ -1054,10 +1594,14 @@
         "ops-mac"
       ],
       "skills": [
-        "macos-hygiene-audit"
+        "bundle-size-audit",
+        "macos-hygiene-audit",
+        "session-probe-cli",
+        "telemetry-schema-kit",
+        "ui-burst-forensics"
       ],
       "path": "core/agents/data-perf.md",
-      "sha256": "2cdd957a94f42575f2e9ae3c7b9935841fbbdf6f34d6c4ea3b8527abf1371e37"
+      "sha256": "5b2d9fcf589729281807b6c771a0cf112e04c6ae50f7dc1fc303072edbdeb633"
     },
     {
       "slug": "data-token",
@@ -1065,16 +1609,17 @@
       "layer": "core",
       "pack": null,
       "read_only": true,
-      "description": "Strictly READ-ONLY session token, cache & harness auditor. Runs deterministic JSONL scripts to diagnose token waste, cache drops & intent alignment; no edits.",
-      "description_bytes": 158,
+      "description": "Strictly READ-ONLY session diagnosis, token & harness auditor. Runs analyze_session_tokens --mode diagnosis and applies token-harness-audit rubric; no edits.",
+      "description_bytes": 157,
       "orthogonal_pairs": [
         "team-lead"
       ],
       "skills": [
+        "harness-guard-kit",
         "token-harness-audit"
       ],
       "path": "core/agents/data-token.md",
-      "sha256": "86d996fa1f8293c7325cdab01dd29f07eacaa73bbf12b38afa8f68f143147dcc"
+      "sha256": "622e80622b5a0af5b6d034d914e60cc44d866957d2b5ac26779dfadf721fdbdd"
     },
     {
       "slug": "design-api",
@@ -1108,7 +1653,7 @@
       ],
       "skills": [],
       "path": "core/agents/design-arch.md",
-      "sha256": "b29f2fd9cec90cc8f79186af33e934d91f1f4470c1be8fdc66b6fc0cc9200e82"
+      "sha256": "e33f29cb4ed594540b3d7139a8efa7d6606fc3b086f335a14363838acfa86033"
     },
     {
       "slug": "design-brand",
@@ -1210,7 +1755,7 @@
       ],
       "skills": [],
       "path": "core/agents/design-motion.md",
-      "sha256": "470a84ed468fbf623ed6c3575be5a05397512e4f5ea65d8763a839264ccbdac6"
+      "sha256": "3298d41c99ca18c6f55d29df328f728629d49d9077123eca30ab16b3a4187662"
     },
     {
       "slug": "design-prd",
@@ -1259,10 +1804,12 @@
       ],
       "skills": [
         "agent-self-evolution",
+        "git-safe-commit",
+        "session-probe-cli",
         "tdd-coverage-gate"
       ],
       "path": "core/agents/dev-tool.md",
-      "sha256": "92739db48b542c685ef5f454da50055ae347061ed3488da28bf5bc120ff02e53"
+      "sha256": "1a3f6bba21bef0fc379938e13541c8893567242dbfe2f6a2bf75435de8b4a757"
     },
     {
       "slug": "find-github",
@@ -1410,6 +1957,28 @@
       "sha256": "ccdf9cd60924bf7c609f2816b1558342964ddc67e869ca4cf58bfac5dc6fdb9a"
     },
     {
+      "slug": "ops-apple",
+      "prefix": "ops",
+      "layer": "core",
+      "pack": null,
+      "read_only": false,
+      "description": "Apple device, TestFlight & notarized DMG delivery officer. Runs Wi-Fi direct install, hotspot >50MB gate, TestFlight upload & layered cleanup; no app code.",
+      "description_bytes": 155,
+      "orthogonal_pairs": [
+        "qa-ios-ux",
+        "review-appstore",
+        "review-ready"
+      ],
+      "skills": [
+        "bundle-size-audit",
+        "git-safe-commit",
+        "ios-device-ship",
+        "net-diag-cli"
+      ],
+      "path": "core/agents/ops-apple.md",
+      "sha256": "8d2dc4e24267d77ae9d5113ea00886d305a4c4bf2bee796ae8c302d5f1ab66de"
+    },
+    {
       "slug": "ops-aso",
       "prefix": "ops",
       "layer": "core",
@@ -1440,10 +2009,11 @@
         "review-security"
       ],
       "skills": [
-        "cf-d1-safe"
+        "cf-d1-safe",
+        "session-probe-cli"
       ],
       "path": "core/agents/ops-cf.md",
-      "sha256": "025c6cbf2d17ea2cb06cf3bcd2d650bfee3dff0efff9710aa0b8e8f79120a69d"
+      "sha256": "4e4a12bb3960514e905aa317f1bb446a30b85c305b8ee29699a784091751f371"
     },
     {
       "slug": "ops-ci",
@@ -1458,9 +2028,11 @@
         "review-ready",
         "review-security"
       ],
-      "skills": [],
+      "skills": [
+        "git-safe-commit"
+      ],
       "path": "core/agents/ops-ci.md",
-      "sha256": "488a82a762ba8849fb1f5486afa7f1509ad19aeae8f0da3a03150644149f325f"
+      "sha256": "0ce79c29a3cd680c6c4610fcbb39badc72d659eed4bdf8311292ed2fd80c9634"
     },
     {
       "slug": "ops-clean",
@@ -1472,6 +2044,8 @@
       "description_bytes": 158,
       "orthogonal_pairs": [
         "ops-demo",
+        "ops-gpu",
+        "ops-promo",
         "ops-video",
         "team-build"
       ],
@@ -1491,6 +2065,7 @@
       "description_bytes": 152,
       "orthogonal_pairs": [
         "ops-clean",
+        "review-copy",
         "review-story",
         "review-video"
       ],
@@ -1516,6 +2091,24 @@
       "sha256": "29080178298423aa106c4aa24a14abba732a13f6eaad8ca3920104a51a853e18"
     },
     {
+      "slug": "ops-gpu",
+      "prefix": "ops",
+      "layer": "core",
+      "pack": null,
+      "read_only": false,
+      "description": "Runs cloud GPU training (Colab/Drive): network gate, notebook check, auto-unassign, artifact SHA-256 & 0-session FinOps verify; hands eval to data-ab.",
+      "description_bytes": 150,
+      "orthogonal_pairs": [
+        "data-ab",
+        "ops-clean"
+      ],
+      "skills": [
+        "colab-gpu-ops"
+      ],
+      "path": "core/agents/ops-gpu.md",
+      "sha256": "257a49cd7d2423ccafdfb64f154d1e9ab61b1db18f292f0cc4f49c2c39bb4935"
+    },
+    {
       "slug": "ops-mac",
       "prefix": "ops",
       "layer": "core",
@@ -1527,10 +2120,31 @@
         "data-perf"
       ],
       "skills": [
+        "local-runtime-switchboard",
         "macos-hygiene-audit"
       ],
       "path": "core/agents/ops-mac.md",
-      "sha256": "19de0a80ce86f00b9667e50d3f2c7fc2e00433ddeb6362e9fd82416c4435b1fc"
+      "sha256": "274af56ab4e14edd5302bf603f559d13dd13c35b15e833cbbc98192b73c7de23"
+    },
+    {
+      "slug": "ops-promo",
+      "prefix": "ops",
+      "layer": "core",
+      "pack": null,
+      "read_only": false,
+      "description": "Feature-level product promo producer (ZH+EN). Builds 3:4 magazine cards, 1:1 UI proofs & light clips with dual-lock publishing; copy gated by review-copy.",
+      "description_bytes": 154,
+      "orthogonal_pairs": [
+        "ops-clean",
+        "review-copy",
+        "review-story",
+        "review-video"
+      ],
+      "skills": [
+        "video-qc-kit"
+      ],
+      "path": "core/agents/ops-promo.md",
+      "sha256": "8dcb889e4461637908da3eb0891bd795f8c7ab10f6c76957f31a1e7818b0e3ff"
     },
     {
       "slug": "ops-video",
@@ -1538,10 +2152,11 @@
       "layer": "core",
       "pack": null,
       "read_only": false,
-      "description": "Product promo video director & showrunner. Runs Track A 15-35s kinetic promos (3:4/9:16/16:9) & Track B 8-stage showcase funnels with FinOps & native QA.",
-      "description_bytes": 153,
+      "description": "Product promo video director. Runs Track A kinetic promos, Track B 8-stage funnels & Track C 60fps paper-UI launch clips with FinOps & native QA.",
+      "description_bytes": 145,
       "orthogonal_pairs": [
         "ops-clean",
+        "review-copy",
         "review-story",
         "review-video"
       ],
@@ -1549,7 +2164,7 @@
         "video-qc-kit"
       ],
       "path": "core/agents/ops-video.md",
-      "sha256": "f2e076e32215dba24750f6b06ebdb16990e704e7aefa1c15c49e40193cc7c21d"
+      "sha256": "7ae4f638f2404442c36d29e2c44e113913535899c36262d45eeda16ca7d9fa68"
     },
     {
       "slug": "qa-admin",
@@ -1572,6 +2187,29 @@
       "sha256": "e53bdff76e72b4ce0adb7db02909578ab0600a0b5723a6b96847a8fcb81ea538"
     },
     {
+      "slug": "qa-ios-ux",
+      "prefix": "qa",
+      "layer": "core",
+      "pack": null,
+      "read_only": true,
+      "description": "Strictly READ-ONLY cross-app iOS Simulator/device UX patrol. Runs 5 UI Physics Laws (geometry, motion, text leaks, .ips crashes, contrast); no prod edits.",
+      "description_bytes": 154,
+      "orthogonal_pairs": [
+        "ops-apple",
+        "team-lead"
+      ],
+      "skills": [
+        "bundle-size-audit",
+        "ios-visual-matrix",
+        "session-probe-cli",
+        "ui-burst-forensics",
+        "ui-parity-gate",
+        "visual-diff-qc"
+      ],
+      "path": "core/agents/qa-ios-ux.md",
+      "sha256": "e594d38d13f27b05524abe4d6f908ac186048221cfc3e43c3e279855254fd025"
+    },
+    {
       "slug": "review-appstore",
       "prefix": "review",
       "layer": "core",
@@ -1581,6 +2219,7 @@
       "description_bytes": 154,
       "orthogonal_pairs": [
         "design-money",
+        "ops-apple",
         "ops-aso"
       ],
       "skills": [
@@ -1618,11 +2257,14 @@
       "orthogonal_pairs": [
         "design-money",
         "note-readme",
-        "ops-aso"
+        "ops-aso",
+        "ops-demo",
+        "ops-promo",
+        "ops-video"
       ],
       "skills": [],
       "path": "core/agents/review-copy.md",
-      "sha256": "3356f9dfb2fc4d70ee6f1b8f4cf8f241367b5326cd9e3a6621fa39d39445e7ca"
+      "sha256": "491e4c3e6e45d218c7145d60b3a2d7e2a126abfab3fc9e867bbb7b35a074b2f1"
     },
     {
       "slug": "review-idea",
@@ -1687,6 +2329,7 @@
       "description": "Strictly READ-ONLY productization & de-personalization auditor. Tests clean-room /tmp first-run, author coupling, zero-config UX & packaging; no file edits.",
       "description_bytes": 156,
       "orthogonal_pairs": [
+        "ops-apple",
         "ops-cf",
         "ops-ci",
         "ops-feishu"
@@ -1740,8 +2383,8 @@
       "layer": "core",
       "pack": null,
       "read_only": true,
-      "description": "Strictly READ-ONLY attacker-mindset security auditor. Audits auth, injection, SSRF, Zip-Slip, crypto, PII logs & regressions; outputs severity reports.",
-      "description_bytes": 151,
+      "description": "Strictly READ-ONLY attacker-mindset security auditor. Runs security-static-scan first, audits auth, injection, crypto & trust boundaries.",
+      "description_bytes": 137,
       "orthogonal_pairs": [
         "design-api",
         "design-arch",
@@ -1754,9 +2397,12 @@
         "review-scope",
         "team-lead"
       ],
-      "skills": [],
+      "skills": [
+        "security-static-scan",
+        "session-probe-cli"
+      ],
       "path": "core/agents/review-security.md",
-      "sha256": "b98bf2d6c9265ecfd0ecdba701169fb25a9f39da40b6ba4f94d6330f7951c66c"
+      "sha256": "4d8dc7991ab7811bee7e90b438f494fc843d90b1b809903bcf94ffb9ac02f1f4"
     },
     {
       "slug": "review-slides",
@@ -1785,6 +2431,7 @@
       "description_bytes": 159,
       "orthogonal_pairs": [
         "ops-demo",
+        "ops-promo",
         "ops-video"
       ],
       "skills": [],
@@ -1806,7 +2453,7 @@
         "token-harness-audit"
       ],
       "path": "core/agents/review-trace.md",
-      "sha256": "d18ba3b76ef5742645cfe83508341e7d1fb70091f2d2f7aaa26ee91955d1e541"
+      "sha256": "bdfe19f87ddee6824f1083fd6bb7e63d832b1af161a8b81a7fe59dbd85ec8bf7"
     },
     {
       "slug": "review-truth",
@@ -1833,8 +2480,8 @@
       "layer": "core",
       "pack": null,
       "read_only": true,
-      "description": "Strictly READ-ONLY Web, Desktop, Mobile & Canvas UI reviewer. Audits real pixels, geometry & contrast via agent-browser/agent-desktop; no edits.",
-      "description_bytes": 144,
+      "description": "Strictly READ-ONLY Web, Desktop, Mobile & Canvas UI reviewer. Runs visual-diff-qc JSON gates before targeted pixel & UX audits; no edits.",
+      "description_bytes": 137,
       "orthogonal_pairs": [
         "design-brand",
         "design-icon",
@@ -1845,10 +2492,16 @@
       "skills": [
         "game-pixel-kit",
         "game-web-qa-kit",
-        "ios-visual-matrix"
+        "ios-visual-matrix",
+        "review-ui-checklist",
+        "session-probe-cli",
+        "tactile-paper-lint",
+        "ui-burst-forensics",
+        "ui-parity-gate",
+        "visual-diff-qc"
       ],
       "path": "core/agents/review-ui.md",
-      "sha256": "cfd21f7934c88bad9c28f61286d7a29764364ce78206e196338f719c47187d43"
+      "sha256": "44e480116c5c9c4b4b1a5f811daad47d5c5651bef583b9c73ed42346f220c409"
     },
     {
       "slug": "review-video",
@@ -1856,17 +2509,18 @@
       "layer": "core",
       "pack": null,
       "read_only": true,
-      "description": "Strictly READ-ONLY native video-understanding QA critic. Reviews continuous Draft/Master video+audio for morphs, garbled UI & physics/audio breaks; holds veto.",
-      "description_bytes": 159,
+      "description": "Strictly READ-ONLY video & storyboard critic. Audits 0-credit storyboards & Draft/Master video+audio for style, continuity, morphs & UI; holds veto.",
+      "description_bytes": 148,
       "orthogonal_pairs": [
         "ops-demo",
+        "ops-promo",
         "ops-video"
       ],
       "skills": [
         "video-qc-kit"
       ],
       "path": "core/agents/review-video.md",
-      "sha256": "517cd39577ae11fd8b6b4097465fc4d057fe57afa62b8523562bfea7fb21b09c"
+      "sha256": "bd59b1fc7ae4cdc81fa79e21fed049f5a6d0ff8cadf808668fcd1d4a20cf1280"
     },
     {
       "slug": "team-audit",
@@ -1886,7 +2540,7 @@
         "agent-self-evolution"
       ],
       "path": "core/agents/team-audit.md",
-      "sha256": "7587b4cfd73d9cc6e5c1870f0e3164858a798eb95b40cae0dc0220025292a5fe"
+      "sha256": "4c455cdb203ddefa3a19c4343281f33eec21a5fa7e649979c35e28acacc9546a"
     },
     {
       "slug": "team-build",
@@ -1902,10 +2556,11 @@
         "team-audit"
       ],
       "skills": [
-        "agent-self-evolution"
+        "agent-self-evolution",
+        "timeline-memory"
       ],
       "path": "core/agents/team-build.md",
-      "sha256": "b1ffcbb7561f95112bfc2d653ebec27e53cd86cb00f06b4ecd37e437ac83e46e"
+      "sha256": "47c7452ac952d58a5803220e628bd2ed28415bfe55469c15ad617b3cb7047e8b"
     },
     {
       "slug": "team-lead",
@@ -1918,6 +2573,7 @@
       "orthogonal_pairs": [
         "data-token",
         "qa-admin",
+        "qa-ios-ux",
         "review-code",
         "review-runtime",
         "review-security",
@@ -1925,9 +2581,12 @@
         "review-truth",
         "team-audit"
       ],
-      "skills": [],
+      "skills": [
+        "harness-guard-kit",
+        "timeline-memory"
+      ],
       "path": "core/agents/team-lead.md",
-      "sha256": "0de5d6d6cab46935caf5662e2e6fdceb995e553348e0ff4ff340420e9d281bb4"
+      "sha256": "9d2a4dd1bece88d8a4d1060df8695d1a146d623f016630b60e27ed641e4836bd"
     },
     {
       "slug": "design-game",
@@ -1998,7 +2657,7 @@
         "tdd-coverage-gate"
       ],
       "path": "packs/game-2d/agents/dev-game-apple.md",
-      "sha256": "61460492e5788e2e602785a7534eb205e1bdddc06d9dbd9b8366dc96ed38d69c"
+      "sha256": "93646cd90d0a8cab249c1af74a454db2d82b7dc3eb52112fef4ad0bec1e660aa"
     },
     {
       "slug": "dev-game-art",
@@ -2035,7 +2694,7 @@
         "tdd-coverage-gate"
       ],
       "path": "packs/game-2d/agents/dev-game-audio.md",
-      "sha256": "3f44908082a8f01cdacb4e77ab95fdae0fd934558538d813d0c60973355e6c87"
+      "sha256": "2d4af50600a9db63abbd2efea4c35bb4327bd29878271ccfbf690cdb88eb01b8"
     },
     {
       "slug": "dev-game-pixel",
@@ -2051,10 +2710,12 @@
       ],
       "skills": [
         "game-pixel-kit",
-        "tdd-coverage-gate"
+        "session-probe-cli",
+        "tdd-coverage-gate",
+        "visual-diff-qc"
       ],
       "path": "packs/game-2d/agents/dev-game-pixel.md",
-      "sha256": "0c74942eb27ebe4f91113f7198fdfa5db7e4b4ad35ef7f1c73e619fc091bec46"
+      "sha256": "fa904d1ecc9de2c239f56ec1eafdeff0cfba6d18a467d3e68c0d400f177481ee"
     },
     {
       "slug": "dev-game-rust",
@@ -2089,10 +2750,12 @@
       ],
       "skills": [
         "game-web-qa-kit",
+        "security-static-scan",
+        "session-probe-cli",
         "tdd-coverage-gate"
       ],
       "path": "packs/game-2d/agents/dev-game-web.md",
-      "sha256": "176faddefb075f38a8c0ab1883700577cb9ad50c3e990474082cecf61750cc41"
+      "sha256": "206a66aaf03677ca6e441f8a9a804ae14478f09caee34c281c5b3f20592dc174"
     },
     {
       "slug": "qa-game-e2e",
@@ -2112,7 +2775,8 @@
       ],
       "skills": [
         "game-web-qa-kit",
-        "ios-visual-matrix"
+        "ios-visual-matrix",
+        "ui-burst-forensics"
       ],
       "path": "packs/game-2d/agents/qa-game-e2e.md",
       "sha256": "9a27417fa6d6e911fc8d3a4b25e58fbcc6380313dc2f5806e4d0f90d9fc745de"

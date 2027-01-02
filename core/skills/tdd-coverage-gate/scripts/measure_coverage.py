@@ -16,15 +16,23 @@ from __future__ import annotations
 
 import argparse
 import ast
+import atexit
+import contextlib
 import fnmatch
+import hashlib
 import json
 import os
 import re
 import shlex
 import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +41,15 @@ EXIT_FAIL = 1
 
 SUPPORTED_LANGS = ("auto", "python", "rust", "swift", "go", "node")
 SUPPORTED_FORMATS = ("llvm-cov", "go-cover", "lcov", "istanbul")
+
+COV_TMP_PREFIX = "pob-cov-"
+COV_OWNER_PID_FILE = ".owner.pid"
+COV_STALE_ORPHAN_AGE_SECS = 3600
+RUST_LLVM_PROFILE_PATTERN = "rust-%4m.profraw"
+
+_ACTIVE_TEMP_DIRS: set[Path] = set()
+_ACTIVE_PROCS: set[subprocess.Popen[str]] = set()
+_IN_SIGNAL_CLEANUP = False
 
 DEFAULT_SKIP_DIRS = frozenset(
     {
@@ -274,6 +291,270 @@ def _evaluate_pass(
     return True, None
 
 
+def _is_pid_alive(pid: int) -> bool:
+    """Return True if a process with the given PID exists (fail-safe on EPERM)."""
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return True
+
+
+def _safe_rmtree(path: Path) -> bool:
+    """Remove a real directory without ever following a top-level symlink."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        return False
+    shutil.rmtree(path, ignore_errors=True)
+    return not path.exists()
+
+
+def _resolve_tmp_root(base_dir: Path | None = None) -> Path:
+    if base_dir is not None:
+        return base_dir
+    for env_key in ("TMPDIR", "TEMP", "TMP"):
+        raw = os.environ.get(env_key, "").strip()
+        if raw:
+            cand = Path(raw)
+            try:
+                st = os.lstat(cand)
+            except OSError:
+                continue
+            if not stat.S_ISLNK(st.st_mode) and stat.S_ISDIR(st.st_mode):
+                return cand
+    return Path(tempfile.gettempdir())
+
+
+def _read_owner_pid(entry_path: Path) -> int | None:
+    """Read positive owner PID from a regular (non-symlink) .owner.pid marker."""
+    owner_file = entry_path / COV_OWNER_PID_FILE
+    try:
+        st = os.lstat(owner_file)
+    except OSError:
+        return None
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+        return None
+    try:
+        with open(owner_file, "r", encoding="utf-8") as fh:
+            raw = fh.read(64).strip()
+    except OSError:
+        return None
+    if not raw.isdigit():
+        return None
+    pid = int(raw)
+    return pid if pid > 0 else None
+
+
+def reap_stale_cov_tempdirs(
+    tmp_root: Path | None = None,
+    *,
+    max_age_secs: float = COV_STALE_ORPHAN_AGE_SECS,
+    now: float | None = None,
+) -> list[str]:
+    """Sweep stale pob-cov-* directories left behind by killed runs without touching live runs or symlinks."""
+    base = _resolve_tmp_root(tmp_root)
+    now_ts = time.time() if now is None else now
+    reaped: list[str] = []
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return reaped
+    for name in names:
+        if not name.startswith(COV_TMP_PREFIX):
+            continue
+        entry_path = base / name
+        try:
+            st = os.lstat(entry_path)
+        except OSError:
+            continue
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+            continue
+        owner_pid = _read_owner_pid(entry_path)
+        should_reap = False
+        if owner_pid is not None:
+            if not _is_pid_alive(owner_pid):
+                should_reap = True
+        elif (now_ts - st.st_mtime) > max_age_secs:
+            should_reap = True
+        if should_reap and _safe_rmtree(entry_path):
+            reaped.append(name)
+    return reaped
+
+
+def _terminate_process_group(proc: subprocess.Popen[str]) -> None:
+    """Terminate an active child subprocess and its entire process group cleanly."""
+    if proc.poll() is not None:
+        return
+    if os.name == "posix":
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+        except OSError:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=0.5)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            return
+        except OSError:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            pass
+    else:
+        try:
+            proc.terminate()
+            proc.wait(timeout=0.5)
+        except Exception:
+            try:
+                proc.kill()
+                proc.wait(timeout=2.0)
+            except Exception:
+                pass
+
+
+def _cleanup_active_resources() -> None:
+    """Idempotent cleanup for active child process groups and ephemeral coverage temp dirs."""
+    for proc in list(_ACTIVE_PROCS):
+        try:
+            _terminate_process_group(proc)
+        finally:
+            _ACTIVE_PROCS.discard(proc)
+    for tmp_path in list(_ACTIVE_TEMP_DIRS):
+        try:
+            _safe_rmtree(tmp_path)
+        finally:
+            _ACTIVE_TEMP_DIRS.discard(tmp_path)
+
+
+atexit.register(_cleanup_active_resources)
+
+
+@contextlib.contextmanager
+def _managed_cov_tempdir(base_dir: Path | None = None) -> Iterator[Path]:
+    """Create a prefixed run temp dir with PID marker, pre-run stale reaping, and signal/atexit cleanup."""
+    tmp_root = _resolve_tmp_root(base_dir)
+    reap_stale_cov_tempdirs(tmp_root)
+    tmp_path = Path(tempfile.mkdtemp(prefix=COV_TMP_PREFIX, dir=str(tmp_root)))
+    _ACTIVE_TEMP_DIRS.add(tmp_path)
+    try:
+        (tmp_path / COV_OWNER_PID_FILE).write_text(f"{os.getpid()}\n", encoding="utf-8")
+    except OSError:
+        pass
+
+    installed_signals: list[tuple[int, Any]] = []
+    if threading.current_thread() is threading.main_thread():
+        def _on_signal(signum: int, _frame: Any) -> None:
+            global _IN_SIGNAL_CLEANUP
+            if not _IN_SIGNAL_CLEANUP:
+                _IN_SIGNAL_CLEANUP = True
+                try:
+                    _cleanup_active_resources()
+                finally:
+                    _IN_SIGNAL_CLEANUP = False
+            signal.signal(signum, signal.SIG_DFL)
+            signal.raise_signal(signum)
+
+        for sig_name in ("SIGTERM", "SIGINT"):
+            sig = getattr(signal, sig_name, None)
+            if sig is None:
+                continue
+            try:
+                prev = signal.getsignal(sig)
+                signal.signal(sig, _on_signal)
+                installed_signals.append((sig, prev))
+            except (OSError, ValueError):
+                pass
+    try:
+        yield tmp_path
+    finally:
+        for sig, prev in installed_signals:
+            try:
+                signal.signal(sig, prev)
+            except (OSError, ValueError):
+                pass
+        _ACTIVE_TEMP_DIRS.discard(tmp_path)
+        _safe_rmtree(tmp_path)
+
+
+def resolve_rust_cov_target_dir(repo_root: Path, *, cache_base: Path | None = None) -> Path:
+    """Resolve a deterministic, shared, out-of-repo CARGO_TARGET_DIR for instrumented Rust builds."""
+    resolved_repo = str(repo_root.resolve(strict=False))
+    repo_hash = hashlib.sha256(resolved_repo.encode("utf-8")).hexdigest()[:16]
+    if cache_base is not None:
+        if has_traversal_segment(str(cache_base)):
+            raise ValueError(f"Traversal segment rejected in cache_base: {redact_text(str(cache_base))}")
+        base = cache_base
+    else:
+        xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
+        if xdg:
+            if has_traversal_segment(xdg):
+                raise ValueError(f"Traversal segment rejected in XDG_CACHE_HOME: {redact_text(xdg)}")
+            xdg_path = Path(xdg)
+            if xdg_path.is_symlink():
+                raise ValueError(f"Symlink rejected in XDG_CACHE_HOME: {redact_text(xdg)}")
+            base = xdg_path / "pob-cov-target"
+        else:
+            base = Path.home() / ".cache" / "pob-cov-target"
+
+    if base.is_symlink():
+        raise ValueError(f"Symlink rejected for coverage cache root: {redact_text(str(base))}")
+    target_dir = base / repo_hash
+    if target_dir.is_symlink():
+        raise ValueError(f"Symlink rejected for coverage target dir: {redact_text(str(target_dir))}")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        st = os.lstat(target_dir)
+    except OSError as exc:
+        raise ValueError(f"Failed to inspect coverage target dir: {exc}") from exc
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise ValueError(f"Coverage target dir is not a real directory: {redact_text(str(target_dir))}")
+    return target_dir
+
+
+def build_rust_instrument_env(
+    repo_root: Path,
+    tmp_dir: Path,
+    *,
+    base_env: dict[str, str] | None = None,
+    cache_base: Path | None = None,
+) -> dict[str, str]:
+    """Build deterministic env for rustc -C instrument-coverage with shared target dir and bounded profraw pool."""
+    src_env = os.environ if base_env is None else base_env
+    existing_flags = src_env.get("RUSTFLAGS", "").strip()
+    if "-C instrument-coverage" in existing_flags:
+        rustflags = existing_flags
+    else:
+        rustflags = f"{existing_flags} -C instrument-coverage".strip()
+    cov_target_dir = resolve_rust_cov_target_dir(repo_root, cache_base=cache_base)
+    return {
+        "RUSTFLAGS": rustflags,
+        "LLVM_PROFILE_FILE": str(tmp_dir / RUST_LLVM_PROFILE_PATTERN),
+        "CARGO_TARGET_DIR": str(cov_target_dir),
+    }
+
+
 def _run_subprocess(
     cmd: list[str],
     *,
@@ -285,22 +566,39 @@ def _run_subprocess(
     merged_env["PYTHONDONTWRITEBYTECODE"] = "1"
     if env:
         merged_env.update(env)
+    proc: subprocess.Popen[str] | None = None
     try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(cwd),
-            env=merged_env,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            shell=False,
-            check=False,
-        )
-        return proc.returncode, proc.stdout or "", proc.stderr or ""
+        popen_kwargs: dict[str, Any] = {
+            "cwd": str(cwd),
+            "env": merged_env,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+            "shell": False,
+        }
+        if os.name == "posix":
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen(cmd, **popen_kwargs)
+        _ACTIVE_PROCS.add(proc)
+        out, err = proc.communicate(timeout=timeout)
+        return proc.returncode, out or "", err or ""
     except subprocess.TimeoutExpired:
+        if proc is not None:
+            _terminate_process_group(proc)
         return 124, "", f"Command timed out after {timeout}s."
     except OSError as exc:
         return 127, "", f"Failed to execute command: {exc}"
+    finally:
+        if proc is not None:
+            if proc.poll() is None:
+                _terminate_process_group(proc)
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None and not stream.closed:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+            _ACTIVE_PROCS.discard(proc)
 
 
 def _tail_text(text: str, max_lines: int = 20, max_chars: int = 1600) -> str:
@@ -1377,8 +1675,7 @@ def run_python_coverage(
         )
 
     real_targets = {os.path.realpath(str(fp)): fp for fp in target_files}
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        tmp = Path(tmp_dir)
+    with _managed_cov_tempdir() as tmp:
         hits_path = tmp / "hits.json"
         targets_json = json.dumps(sorted(real_targets.keys()))
 
@@ -1564,8 +1861,7 @@ def run_rust_coverage(
             error="Rust cargo toolchain is not installed.",
         )
 
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        tmp = Path(tmp_dir)
+    with _managed_cov_tempdir() as tmp:
         # 1. Preferred: cargo-llvm-cov
         if _cargo_subcommand_available("llvm-cov", repo_root):
             out_json = tmp / "llvm-cov.json"
@@ -1646,11 +1942,17 @@ def run_rust_coverage(
         profdata_cmd = _find_llvm_tool("llvm-profdata")
         cov_cmd = _find_llvm_tool("llvm-cov")
         if profdata_cmd and cov_cmd:
-            env = {
-                "RUSTFLAGS": (os.environ.get("RUSTFLAGS", "") + " -C instrument-coverage").strip(),
-                "LLVM_PROFILE_FILE": str(tmp / "rust-%p-%m.profraw"),
-                "CARGO_TARGET_DIR": str(tmp / "target"),
-            }
+            try:
+                env = build_rust_instrument_env(repo_root, tmp)
+            except (ValueError, OSError) as exc:
+                return make_result(
+                    ok=False,
+                    passed=False,
+                    language="rust",
+                    threshold_pct=threshold_pct,
+                    error_code="E_INVALID_PATH",
+                    error=f"Invalid Rust coverage target directory: {exc}",
+                )
             rc_build, out_build, err_build = _run_subprocess(
                 ["cargo", "test", "--no-run", "--message-format=json"],
                 cwd=repo_root,
@@ -1865,8 +2167,8 @@ def run_go_coverage(
             error="go executable is not installed.",
         )
 
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        cover_file = Path(tmp_dir) / "cover.out"
+    with _managed_cov_tempdir() as tmp:
+        cover_file = tmp / "cover.out"
         if test_cmd:
             try:
                 cmd = shlex.split(test_cmd)

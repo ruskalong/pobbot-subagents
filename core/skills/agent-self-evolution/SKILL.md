@@ -63,10 +63,15 @@ Activate this protocol whenever an agent encounters:
 ## 3. CLI Tool (`scripts/evolve_toolbelt.py`)
 
 ```bash
-# 1. Audit deterministic toolbelt coverage, unbound skills, and missing tests
+# 1. Audit deterministic toolbelt coverage, unbound skills, missing tests, and QA/lint warnings
 python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/agent-self-evolution/scripts/evolve_toolbelt.py" \
   audit --core . --json
+```
+- Deterministic `audit` warnings (in `warnings[]`, `anomalies`, and `summary`):
+  - `zero_script_qa_review_agents`: flags any `qa-*` or `review-*` agent referencing `0` executable CLI scripts.
+  - `scriptless_lint_skill`: flags any `*-lint`, `*-gate`, or `*-audit` skill missing executable `scripts/*.py` or `scripts/*.sh`.
 
+```bash
 # 2. Scaffold a new lint-clean skill, --json CLI script, and adversarial unittest template
 python3 "${POBBOT_ATOMS_DIR:-.}/core/skills/agent-self-evolution/scripts/evolve_toolbelt.py" \
   scaffold-skill --root . --layer core --slug contract-enum-parity \

@@ -2,19 +2,31 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = SKILL_DIR / "scripts" / "measure_coverage.py"
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location("measure_coverage", SCRIPT_PATH)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _run_cli(*args: str, env_override: dict[str, str] | None = None, timeout: int = 30) -> subprocess.CompletedProcess[str]:
@@ -583,6 +595,394 @@ class TestTddCoverageGateCLI(unittest.TestCase):
             self.assertNotIn(fake_secret, r_leak.stdout)
             self.assertNotIn(fake_home, r_leak.stdout)
             self.assertIn("[REDACTED]", r_leak.stdout)
+
+
+class TestTempDirHardeningAndRustLeakPrevention(unittest.TestCase):
+    def test_stale_reaper_dead_pid_live_pid_mtime_and_symlink_safety(self) -> None:
+        mod = _load_module()
+        with tempfile.TemporaryDirectory() as sandbox:
+            tmp_root = Path(sandbox) / "tmp"
+            tmp_root.mkdir()
+
+            # Obtain a guaranteed-dead PID by spawning and waiting on a short-lived process.
+            short = subprocess.Popen([sys.executable, "-c", "pass"])
+            dead_pid = short.pid
+            short.wait(timeout=10)
+
+            # 1. Dead PID dir -> MUST be reaped
+            dead_dir = tmp_root / "pob-cov-dead01"
+            dead_dir.mkdir()
+            (dead_dir / ".owner.pid").write_text(f"{dead_pid}\n", encoding="utf-8")
+            (dead_dir / "rust-123_0.profraw").write_text("stale", encoding="utf-8")
+
+            # 2. Live PID dir (current process) -> MUST be preserved
+            live_dir = tmp_root / "pob-cov-live01"
+            live_dir.mkdir()
+            (live_dir / ".owner.pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+
+            # 3. Missing .owner.pid & fresh (< 1h) -> MUST be preserved
+            fresh_orphan = tmp_root / "pob-cov-fresh01"
+            fresh_orphan.mkdir()
+
+            # 4. Missing .owner.pid & stale (> 1h) -> MUST be reaped
+            stale_orphan = tmp_root / "pob-cov-old01"
+            stale_orphan.mkdir()
+            old_ts = time.time() - 7200
+            os.utime(stale_orphan, (old_ts, old_ts))
+
+            # 5. Unrelated directory without pob-cov- prefix -> MUST be untouched
+            other_dir = tmp_root / "unrelated-dir"
+            other_dir.mkdir()
+            os.utime(other_dir, (old_ts, old_ts))
+
+            # 6. Symlink with pob-cov- prefix pointing to victim dir -> MUST NEVER delete or follow
+            victim_dir = Path(sandbox) / "victim"
+            victim_dir.mkdir()
+            victim_marker = victim_dir / "keep.txt"
+            victim_marker.write_text("precious", encoding="utf-8")
+            sym_dir = tmp_root / "pob-cov-symlink01"
+            sym_dir.symlink_to(victim_dir)
+
+            # 7. Fresh dir with symlinked .owner.pid pointing to dead pid file -> MUST NOT follow symlink
+            dead_pid_file = Path(sandbox) / "dead.pid"
+            dead_pid_file.write_text(f"{dead_pid}\n", encoding="utf-8")
+            sym_pid_dir = tmp_root / "pob-cov-sympid01"
+            sym_pid_dir.mkdir()
+            (sym_pid_dir / ".owner.pid").symlink_to(dead_pid_file)
+
+            reaped = mod.reap_stale_cov_tempdirs(tmp_root)
+            self.assertIn("pob-cov-dead01", reaped)
+            self.assertIn("pob-cov-old01", reaped)
+            self.assertFalse(dead_dir.exists())
+            self.assertFalse(stale_orphan.exists())
+
+            self.assertTrue(live_dir.is_dir())
+            self.assertTrue(fresh_orphan.is_dir())
+            self.assertTrue(other_dir.is_dir())
+            self.assertTrue(sym_dir.is_symlink())
+            self.assertTrue(victim_marker.is_file())
+            self.assertTrue(sym_pid_dir.is_dir())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX SIGTERM signal test")
+    def test_sigterm_cleans_up_tempdir_and_child_process_group(self) -> None:
+        with tempfile.TemporaryDirectory() as sandbox:
+            tmp_root = Path(sandbox) / "tmp"
+            tmp_root.mkdir()
+            ready_file = Path(sandbox) / "ready.json"
+
+            driver = textwrap.dedent(
+                f"""
+                import importlib.util, json, os, sys
+                from pathlib import Path
+
+                spec = importlib.util.spec_from_file_location("measure_coverage", {str(SCRIPT_PATH)!r})
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+
+                ready_path = Path({str(ready_file)!r})
+                tmp_root = Path({str(tmp_root)!r})
+                child_script = (
+                    "import json, os, time; "
+                    "from pathlib import Path; "
+                    "Path({str(ready_file)!r}).write_text("
+                    "json.dumps({{'child_pid': os.getpid(), 'tmp_dir': os.environ['COV_TMP']}})); "
+                    "time.sleep(30)"
+                )
+                with mod._managed_cov_tempdir(base_dir=tmp_root) as cov_tmp:
+                    mod._run_subprocess(
+                        [sys.executable, "-c", child_script],
+                        cwd=tmp_root,
+                        env={{"COV_TMP": str(cov_tmp)}},
+                        timeout=30,
+                    )
+                """
+            ).lstrip()
+
+            proc = subprocess.Popen(
+                [sys.executable, "-B", "-c", driver],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                deadline = time.monotonic() + 10.0
+                while not ready_file.is_file() and time.monotonic() < deadline:
+                    if proc.poll() is not None:
+                        out, err = proc.communicate(timeout=2)
+                        self.fail(f"Driver exited prematurely ({proc.returncode}): {out} {err}")
+                    time.sleep(0.05)
+                self.assertTrue(ready_file.is_file(), "Child did not signal readiness in time")
+                info = json.loads(ready_file.read_text(encoding="utf-8"))
+                cov_tmp = Path(info["tmp_dir"])
+                child_pid = int(info["child_pid"])
+
+                self.assertTrue(cov_tmp.is_dir())
+                self.assertTrue(cov_tmp.name.startswith("pob-cov-"))
+                self.assertEqual((cov_tmp / ".owner.pid").read_text(encoding="utf-8").strip(), str(proc.pid))
+
+                proc.send_signal(signal.SIGTERM)
+                proc.wait(timeout=10)
+                self.assertEqual(proc.returncode, -signal.SIGTERM)
+
+                # Temp dir MUST be removed immediately by SIGTERM handler
+                self.assertFalse(cov_tmp.exists(), f"Temp dir leaked after SIGTERM: {cov_tmp}")
+                self.assertEqual(list(tmp_root.glob("pob-cov-*")), [])
+
+                # Child process MUST also be dead (reaped with its process group)
+                child_alive = True
+                for _ in range(20):
+                    try:
+                        os.kill(child_pid, 0)
+                        time.sleep(0.05)
+                    except ProcessLookupError:
+                        child_alive = False
+                        break
+                self.assertFalse(child_alive, f"Child PID {child_pid} survived parent SIGTERM")
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=5)
+                for stream in (proc.stdout, proc.stderr):
+                    if stream is not None:
+                        stream.close()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX process group timeout test")
+    def test_subprocess_timeout_terminates_process_group(self) -> None:
+        mod = _load_module()
+        with tempfile.TemporaryDirectory() as sandbox:
+            root = Path(sandbox)
+            pid_file = root / "grandchild.pid"
+            script = (
+                "import os, subprocess, sys, time; "
+                "from pathlib import Path; "
+                "gc = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+                f"Path({str(pid_file)!r}).write_text(str(gc.pid)); "
+                "time.sleep(30)"
+            )
+            rc, _out, err = mod._run_subprocess([sys.executable, "-c", script], cwd=root, timeout=1)
+            self.assertEqual(rc, 124)
+            self.assertIn("timed out", err)
+            if pid_file.is_file():
+                gc_pid = int(pid_file.read_text(encoding="utf-8").strip())
+                gc_alive = True
+                for _ in range(20):
+                    try:
+                        os.kill(gc_pid, 0)
+                        time.sleep(0.05)
+                    except ProcessLookupError:
+                        gc_alive = False
+                        break
+                self.assertFalse(gc_alive, f"Grandchild PID {gc_pid} survived timeout killpg")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX KeyboardInterrupt process group test")
+    def test_subprocess_keyboard_interrupt_terminates_process_group(self) -> None:
+        with tempfile.TemporaryDirectory() as sandbox:
+            root = Path(sandbox)
+            ready_file = root / "kb_ready.json"
+            caught_file = root / "kb_caught.txt"
+
+            driver = textwrap.dedent(
+                f"""
+                import importlib.util, json, os, subprocess, sys, time
+                from pathlib import Path
+
+                spec = importlib.util.spec_from_file_location("measure_coverage", {str(SCRIPT_PATH)!r})
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+
+                child_script = (
+                    "import json, os, subprocess, sys, time; "
+                    "from pathlib import Path; "
+                    "gc = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+                    "Path(os.environ['READY_FILE']).write_text("
+                    "json.dumps({{'child_pid': os.getpid(), 'grandchild_pid': gc.pid}})); "
+                    "time.sleep(30)"
+                )
+                try:
+                    mod._run_subprocess(
+                        [sys.executable, "-c", child_script],
+                        cwd=Path({str(root)!r}),
+                        env={{"READY_FILE": {str(ready_file)!r}}},
+                        timeout=30,
+                    )
+                except KeyboardInterrupt:
+                    Path({str(caught_file)!r}).write_text("caught", encoding="utf-8")
+                """
+            ).lstrip()
+
+            proc = subprocess.Popen(
+                [sys.executable, "-B", "-c", driver],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            pids_to_cleanup: list[int] = []
+            try:
+                deadline = time.monotonic() + 10.0
+                while not ready_file.is_file() and time.monotonic() < deadline:
+                    if proc.poll() is not None:
+                        out, err = proc.communicate(timeout=2)
+                        self.fail(f"Driver exited prematurely ({proc.returncode}): {out} {err}")
+                    time.sleep(0.05)
+                self.assertTrue(ready_file.is_file(), "Child did not signal readiness in time")
+                info = json.loads(ready_file.read_text(encoding="utf-8"))
+                child_pid = int(info["child_pid"])
+                gc_pid = int(info["grandchild_pid"])
+                pids_to_cleanup = [child_pid, gc_pid]
+
+                proc.send_signal(signal.SIGINT)
+                proc.wait(timeout=10)
+                self.assertEqual(proc.returncode, 0)
+                self.assertTrue(caught_file.is_file(), "Expected KeyboardInterrupt inside _run_subprocess")
+
+                for label, target_pid in (("child", child_pid), ("grandchild", gc_pid)):
+                    alive = True
+                    for _ in range(20):
+                        try:
+                            os.kill(target_pid, 0)
+                            time.sleep(0.05)
+                        except ProcessLookupError:
+                            alive = False
+                            break
+                    self.assertFalse(alive, f"{label} PID {target_pid} orphaned after KeyboardInterrupt")
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=5)
+                for stream in (proc.stdout, proc.stderr):
+                    if stream is not None:
+                        stream.close()
+                for pid in pids_to_cleanup:
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+
+    def test_rust_shared_target_dir_and_bounded_profraw_pattern(self) -> None:
+        mod = _load_module()
+        with tempfile.TemporaryDirectory() as sandbox:
+            root = Path(sandbox)
+            repo = root / "my_rust_repo"
+            repo.mkdir()
+            (repo / "Cargo.toml").write_text('[package]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8")
+            cache_base = root / "cache_home"
+            tmp_run_1 = root / "pob-cov-run1"
+            tmp_run_2 = root / "pob-cov-run2"
+            tmp_run_1.mkdir()
+            tmp_run_2.mkdir()
+
+            env1 = mod.build_rust_instrument_env(repo, tmp_run_1, base_env={}, cache_base=cache_base)
+            env2 = mod.build_rust_instrument_env(repo, tmp_run_2, base_env={"RUSTFLAGS": "-D warnings"}, cache_base=cache_base)
+
+            # Shared deterministic CARGO_TARGET_DIR outside tmp and outside repo working tree
+            self.assertEqual(env1["CARGO_TARGET_DIR"], env2["CARGO_TARGET_DIR"])
+            target_dir = Path(env1["CARGO_TARGET_DIR"])
+            self.assertTrue(target_dir.is_dir())
+            self.assertNotIn(str(tmp_run_1), str(target_dir))
+            self.assertNotIn(str(repo), str(target_dir))
+            self.assertEqual(list(repo.iterdir()), [repo / "Cargo.toml"])
+
+            # Bounded %4m profraw pool inside ephemeral run temp dir
+            self.assertEqual(env1["LLVM_PROFILE_FILE"], str(tmp_run_1 / "rust-%4m.profraw"))
+            self.assertEqual(env2["LLVM_PROFILE_FILE"], str(tmp_run_2 / "rust-%4m.profraw"))
+            self.assertIn("-C instrument-coverage", env1["RUSTFLAGS"])
+            self.assertIn("-D warnings", env2["RUSTFLAGS"])
+            self.assertIn("-C instrument-coverage", env2["RUSTFLAGS"])
+
+            # Reject symlink cache_base fail-closed
+            real_cache = root / "real_cache"
+            real_cache.mkdir()
+            sym_cache = root / "sym_cache"
+            sym_cache.symlink_to(real_cache)
+            with self.assertRaises(ValueError):
+                mod.resolve_rust_cov_target_dir(repo, cache_base=sym_cache)
+
+    def test_rust_fallback_uses_shared_target_and_cleans_ephemeral_tmp(self) -> None:
+        mod = _load_module()
+        with tempfile.TemporaryDirectory() as sandbox:
+            root = Path(sandbox)
+            repo = root / "rust_proj"
+            repo.mkdir()
+            (repo / "Cargo.toml").write_text('[package]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8")
+            xdg_cache = root / "xdg_cache"
+            custom_tmp = root / "custom_tmp"
+            custom_tmp.mkdir()
+
+            observed_envs: list[dict[str, str]] = []
+            observed_tmps: list[Path] = []
+            fake_llvm_json = json.dumps(
+                {
+                    "data": [
+                        {
+                            "files": [
+                                {
+                                    "filename": str(repo / "src" / "lib.rs"),
+                                    "summary": {
+                                        "lines": {"count": 10, "covered": 9, "percent": 90.0},
+                                        "functions": {"count": 2, "covered": 2, "percent": 100.0},
+                                    },
+                                }
+                            ],
+                            "functions": [],
+                            "totals": {
+                                "lines": {"count": 10, "covered": 9, "percent": 90.0},
+                                "functions": {"count": 2, "covered": 2, "percent": 100.0},
+                            },
+                        }
+                    ]
+                }
+            )
+
+            def fake_run(cmd, *, cwd, env=None, timeout=300):
+                if cmd[:2] == ["cargo", "test"] and "--no-run" in cmd:
+                    assert env is not None
+                    observed_envs.append(dict(env))
+                    prof_path = Path(env["LLVM_PROFILE_FILE"])
+                    observed_tmps.append(prof_path.parent)
+                    self.assertTrue((prof_path.parent / ".owner.pid").is_file())
+                    artifact = json.dumps(
+                        {
+                            "reason": "compiler-artifact",
+                            "profile": {"test": True},
+                            "executable": str(Path(env["CARGO_TARGET_DIR"]) / "debug" / "deps" / "demo-123"),
+                        }
+                    )
+                    return 0, artifact + "\n", ""
+                if cmd == ["cargo", "test"]:
+                    assert env is not None
+                    prof_dir = Path(env["LLVM_PROFILE_FILE"]).parent
+                    (prof_dir / "rust-abc_0.profraw").write_bytes(b"raw")
+                    return 0, "", ""
+                if cmd[0] == "/usr/bin/llvm-profdata":
+                    out_idx = cmd.index("-o") + 1
+                    Path(cmd[out_idx]).write_bytes(b"merged")
+                    return 0, "", ""
+                if cmd[0] == "/usr/bin/llvm-cov":
+                    return 0, fake_llvm_json, ""
+                return 1, "", "unexpected"
+
+            with (
+                mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(xdg_cache), "TMPDIR": str(custom_tmp)}),
+                mock.patch.object(mod.shutil, "which", side_effect=lambda x: "/usr/bin/cargo" if x == "cargo" else None),
+                mock.patch.object(mod, "_cargo_subcommand_available", return_value=False),
+                mock.patch.object(
+                    mod,
+                    "_find_llvm_tool",
+                    side_effect=lambda name: [f"/usr/bin/{name}"],
+                ),
+                mock.patch.object(mod, "_run_subprocess", side_effect=fake_run),
+            ):
+                res = mod.run_rust_coverage(repo, [], [], None, 85.0, None)
+
+            self.assertTrue(res["ok"], res)
+            self.assertTrue(res["passed"], res)
+            self.assertEqual(res["backend"], "rustc-instrument-coverage")
+            self.assertEqual(len(observed_envs), 1)
+            env_used = observed_envs[0]
+            self.assertTrue(env_used["LLVM_PROFILE_FILE"].endswith("rust-%4m.profraw"))
+            self.assertTrue(env_used["CARGO_TARGET_DIR"].startswith(str(xdg_cache / "pob-cov-target")))
+            self.assertFalse(observed_tmps[0].exists(), "Run-specific pob-cov-* dir must be cleaned up after completion")
+            self.assertEqual(list(custom_tmp.glob("pob-cov-*")), [])
 
 
 if __name__ == "__main__":

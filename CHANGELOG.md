@@ -8,9 +8,50 @@ Quick links: [Official Website](https://pobbot.com) &middot; [Subagents Director
 
 ---
 
+## [2027-01-02]
+
+Current public fleet snapshot (verified from `index.json`): **75 public subagents** (`59` Core + `16` Pack across `2` packs: `12` `game-2d` + `4` `industry-research`) and **41 Core skills on disk** (all `41` registered in `core/manifest.json`; `48` files under `core/skills/**/scripts/`: `46` `.py`, `1` `.sh`, and `1` `slides_tokens.json`, plus `2` hook templates under `core/skills/harness-guard-kit/templates/`), Antigravity index footprint **`12,707 / 28,000 B`** (`max description_bytes = 160 B`).
+
+### Added — New Orthogonal Core Agents (`+6`, `53 -> 59`, total `69 -> 75`)
+
+- `data-audio` — Strictly read-only ASR audio dataset and speech-quality forensics analyst backed by `audio-dataset-prep`.
+- `data-net` — Strictly read-only network, VPN/utun, proxy, TLS/WS TTFB, LAN, and reconnect log-storm forensics specialist backed by `net-diag-cli`.
+- `ops-apple` — Apple device (`devicectl`), TestFlight, and notarized macOS DMG delivery officer with mandatory zero-traffic `>50 MB` hotspot gate and layered cleanup.
+- `ops-gpu` — Cloud GPU training and FinOps operator backed by `colab-gpu-ops` with SHA-256 artifact checks and zero-session closeout.
+- `ops-promo` — Universal single-feature product promo producer (ZH + EN) for `3:4` magazine cards, `1:1` UI proofs, and lightweight clips with Dual-Lock publishing gated by `review-copy`.
+- `qa-ios-ux` — Strictly read-only cross-app iOS Simulator/device UX & interaction physics patrol enforcing 5 UI Physics Laws, Single-Simulator Discipline, `xctrace`, `ios-mem-lint`, `ui-parity-gate`, and `hang-gate`.
+
+### Added — Accompanying Zero-PII Core Skills (`+11`, `30 -> 41` on disk, all `41` registered)
+
+- `visual-diff-qc` (`scripts/visual_diff_qc.py`, `scripts/run.py`) — Zero-dependency stdlib `--json` CLI for pixel/alpha/grid/OLED QC, modal-stack overlap, HUD occlusion, WCAG contrast, CSS theme matrices, diff bboxes, and session replay.
+- `security-static-scan` (`scripts/security_static_scan.py`) — Zero-dependency stdlib `--json` static security scanner covering auth boundaries, injection, SSRF/redirects, secret/log leaks, and path traversal across JS/TS/Py/Rust/HTML.
+- `review-ui-checklist` (`SKILL.md`) — On-demand detailed UI review checklists covering Tri-Layer Evidence, 5-tone color tokens, 4px optical spacing, chart scales, 3s cold-user usability, 4x marketing gate, and CLI recipes.
+- `ui-parity-gate` (`scripts/ui_parity_gate.py`) — Zero-dependency stdlib `--json` CLI enforcing declarative UI parity contracts (forbidden theme hides, required prop propagation, Web/iOS capability pairs).
+- `session-probe-cli` (`scripts/session_probe.py`) — Unified stdlib `--json` CLI for verify gates, symbol indexing, log tailing, dist budgets, ports, trees, hang gates, and session telemetry.
+- `net-diag-cli` (`scripts/net_diag.py`) — Zero-dependency stdlib `--json` CLI for network env, DNS/TCP/TLS/HTTP/WS probes, LAN checks, log-storm clustering, subscribe-audit, and doctor triage.
+- `bundle-size-audit` (`scripts/bundle_size_audit.py`) — Zero-dependency stdlib `--json` CLI for bundle size audits, forbidden Cargo crates, size ratchets, and static iOS memory-hazard linting (`ios-mem-lint`).
+- `git-safe-commit` (`scripts/git_safe_commit.py`) — Zero-dependency stdlib `--json` CLI for allowlist-only Git preflight, staged diff secret hygiene, and safe local commits without pushing.
+- `local-runtime-switchboard` (`scripts/runtime_switchboard.py`) — Zero-dependency stdlib `--json` CLI for atomic config backup/rollback, proxy rule patching with auto-rollback, binary install, and app status.
+- `audio-dataset-prep` (`scripts/audio_dataset_prep.py`) — Zero-dependency stdlib `--json` CLI for ASR audio profiling, VAD/segment checks, manifest validation, and dataset QA.
+- `colab-gpu-ops` (`scripts/colab_gpu_ops.py`) — Zero-dependency stdlib `--json` CLI for cloud GPU preflight, FinOps CU budgeting, artifact SHA-256 verification, and zero-session closeout.
+
+### Changed — Upgraded Agents, Prompt Slimming & Strict-OSS Privacy Hardening
+
+- **Prompt Slimming & Deterministic Pre-Gates**: Slimmed and upgraded `review-ui` (`16.5 KB -> 4.8 KB`, wired to `visual-diff-qc` + `review-ui-checklist`), `review-security` (`6.4 KB -> 4.0 KB`, wired to `security-static-scan`), `dev-tool` (`7.1 KB -> 3.9 KB`), `ops-cf` (`5.9 KB -> 3.5 KB`), `team-audit` (`9.4 KB -> 3.5 KB`), and `team-build` (`8.1 KB -> 4.1 KB`).
+- **Capability Upgrades**: Upgraded `data-perf` (`ios_xctrace_profile.py` + `telemetry-schema-kit`), `ops-video` (Track C 60fps Warm-Paper Launch Film + FinOps guardrails), `review-video` (unified Gates 1-3 including Pre-Render Storyboard Audit & Track C), `review-copy` (High-CES Launch Note Checklist), `design-motion` (Tactile Paper v2.1 spring/squash/detent physics baseline), `dev-game-apple` (Single-Simulator Discipline & teardown), `dev-game-audio` (KV-cache read order), `dev-game-pixel` (`visual-diff-qc` pre-gate & preflight), and `dev-game-web` (preflight, contract lock & `security-static-scan` pre-return gate).
+- **Catalog & Privacy Parity**: Updated `core/manifest.json` (`59` Core agents, `41` skills, complete `skill_bindings`), `core/i18n/subagents-i18n.json`, `index.json`, and `llms.txt` with `pob-atoms check --strict-oss` (`0` errors) and `evolve_toolbelt.py audit` (`0` hard errors, `46/75 = 61.33%` script-backed).
+
+---
+
 ## [2026-12-31]
 
-Current public fleet snapshot (verified from `index.json`): **69 public subagents** (`53` Core + `16` Pack across `2` packs) and **29 Core skills on disk** (`28` registered in `core/manifest.json`; `34` files under `core/skills/**/scripts/`: `32` `.py`, `1` `.sh`, and `1` `slides_tokens.json`, plus `2` hook templates under `core/skills/harness-guard-kit/templates/`), Antigravity index footprint **`11,749 / 28,000 B`** (`max description_bytes = 160 B`, `dev-game-rust`).
+Current public fleet snapshot (verified from `index.json`): **69 public subagents** (`53` Core + `16` Pack across `2` packs: `12` `game-2d` + `4` `industry-research`) and **30 Core skills on disk** (`29` registered in `core/manifest.json` + `tactile-paper-lint`; `35` files under `core/skills/**/scripts/`: `33` `.py`, `1` `.sh`, and `1` `slides_tokens.json`, plus `2` hook templates under `core/skills/harness-guard-kit/templates/`), Antigravity index footprint **`11,749 / 28,000 B`** (`max description_bytes = 160 B`, `dev-game-rust`).
+
+### Added — Burst-Frame Forensics Pre-Gate & CI Fixture Hardening
+
+- `ui-burst-forensics` (`scripts/ui_burst_probe.py`) — Zero-dependency stdlib PNG burst forensics CLI (`--json`) detecting transient blank/white-screen flashes, 1D row-gradient vertical scroll oscillation reversals, and pixel-diff bounding boxes (`0` multimodal vision tokens on passing bursts; at most `3` `anomaly_keyframes` on fail). Bound in `core/manifest.json` to `data-perf`, `qa-game-e2e`, and `review-ui`.
+- `data-perf` & `review-ui` — Added progressive-disclosure **Burst-Frame Forensics Pre-Gate** (`ui_burst_probe.py analyze --frames-dir <dir> --fail-on-violation --json`) before opening burst PNG screenshots.
+- `game-web-qa-kit` tests (`tests/test_game_web_qa_kit.py`) — Replaced stub PNG header bytes with `_minimal_png_bytes()`, a valid 2x2 non-interlaced 8-bit RGB PNG stdlib fixture compatible with pinned `Pillow 13.0.0`.
 
 ### Added — Anti-Snowball & Code-Bloat Guardrails
 
@@ -24,7 +65,7 @@ Current public fleet snapshot (verified from `index.json`): **69 public subagent
 - `review-runtime` — Strictly read-only runtime reliability and leak gatekeeper. Audits spawn/orphan storms, FD/memory leaks, retry loops, and process/swap snapshot diffs without edits.
 - `review-trace` — Strictly read-only milestone trace and dispatch reviewer. Runs JSONL dispatch scripts to audit subagent routing, parallelism, duplicates, and split signals without edits.
 
-### Added — Accompanying Core Skills (`+3`, total `+5` vs `HEAD`: `24 -> 29` on disk)
+### Added — Accompanying Core Skills (`+3`, total `+6` vs `653202f`: `24 -> 30` on disk)
 
 - `runtime-guard-audit` (`scripts/audit_runtime_guard.py`) — Deterministic static anti-pattern scan (Rust/TS-JS/Python/Go), sanitized live process/swap snapshot, and threshold-based diff CLI with `--json`.
 - `telemetry-schema-kit` (`scripts/audit_telemetry_schema.py`) — Read-only telemetry schema validator and JS/TS code-to-schema parity auditor (`--json`) enforcing zero PII, zero cookies, actionable triggers, and leak checks.

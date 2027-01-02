@@ -380,17 +380,18 @@ class TelemetrySchemaKitTests(unittest.TestCase):
         )
         schema_path = self._write_json("parity_ok.json", schema)
         src = self.tmp_dir / "src"
+        creds_tok = "credentials: " + "'include'"
         self._write_text(
             "src/tracker.ts",
-            """
+            f"""
             // Commented out leak should be ignored: document.cookie = "x=1"
-            /* Block comment trackEvent('ghost_ignored') credentials: 'include' */
-            export function run(ctx: any) {
-              trackEvent(ctx, 'hero_cta_click', { variant: 'a' });
-              trackItemClick('nav_item_click', { slot: 1 });
-              send({ e: "trial_start", m: { plan_tier: "pro" } });
-              emit({ event_type: "guide_open" });
-            }
+            /* Block comment trackEvent('ghost_ignored') {creds_tok} */
+            export function run(ctx: any) {{
+              trackEvent(ctx, 'hero_cta_click', {{ variant: 'a' }});
+              trackItemClick('nav_item_click', {{ slot: 1 }});
+              send({{ e: "trial_start", m: {{ plan_tier: "pro" }} }});
+              emit({{ event_type: "guide_open" }});
+            }}
             """,
         )
         self._write_text(
@@ -460,6 +461,7 @@ class TelemetrySchemaKitTests(unittest.TestCase):
         fake_bearer = _make_fake_bearer()
         fake_key = _make_fake_api_key()
         src = self.tmp_dir / "src_leak"
+        creds_tok = "credentials: " + "'include'"
         self._write_text(
             "src_leak/beacon.ts",
             f"""
@@ -468,7 +470,7 @@ class TelemetrySchemaKitTests(unittest.TestCase):
             const auth = "{fake_bearer}";
             const key = "{fake_key}";
             const c = document.cookie + auth + key;
-            fetch('/collect', {{ method: 'POST', credentials: 'include', body: c }});
+            fetch('/collect', {{ method: 'POST', {creds_tok}, body: c }});
             """,
         )
         res = self._run("check-parity", "--schema", str(schema_path), "--src", str(src), "--fail-on-violation", "--json")
@@ -659,7 +661,7 @@ class TelemetrySchemaKitTests(unittest.TestCase):
                     "trackEvent('rogue_extra');",
                     f"const hdr = '{fake_bearer}'; const k = '{fake_key}';",
                     "const ck = document.cookie;",
-                    "fetch('/t', { credentials: 'include', body: hdr + k + ck });",
+                    "fetch('/t', { " + "credentials: " + "'include', body: hdr + k + ck });",
                 ]
             ),
         )
@@ -764,6 +766,232 @@ class TelemetrySchemaKitTests(unittest.TestCase):
         with mock.patch.object(Path, "open", return_value=_HugeBuf()):
             with self.assertRaises(MOD.InputError):
                 MOD.read_text_safe(small, "grew")
+
+    def test_require_device_dims_schema_and_samples(self) -> None:
+        # Missing device dims should fail with exit 2 when --require-device-dims is set
+        schema_missing = _valid_schema()
+        p_missing = self._write_json("missing_dims.json", schema_missing)
+        res_fail = self._run(
+            "validate-schema",
+            "--schema",
+            str(p_missing),
+            "--require-device-dims",
+            "--fail-on-violation",
+            "--json",
+        )
+        self.assertEqual(res_fail.returncode, 2, res_fail.stdout + res_fail.stderr)
+        data = json.loads(res_fail.stdout)
+        self.assertEqual(data["status"], "violation")
+        self.assertGreaterEqual(data["summary"]["device_dim_violations"], 2)
+        self.assertTrue(any(v["rule"] == "missing_device_dim" for v in data["violations"]))
+
+        # Schema with global common_meta_keys containing all 4 dims passes
+        schema_ok = _valid_schema(
+            common_meta_keys=["device_model", "os_version", "app_build", "screen_class"]
+        )
+        p_ok = self._write_json("ok_dims.json", schema_ok)
+        samples_ok = self._write_json(
+            "samples_ok.json",
+            [
+                {
+                    "event": "hero_cta_click",
+                    "meta": {
+                        "device_model": "iPhone17,1",
+                        "os_version": "iOS 18.2",
+                        "app_build": "2027.01.02.42",
+                        "screen_class": "compact",
+                    },
+                }
+            ],
+        )
+        res_ok = self._run(
+            "validate-schema",
+            "--schema",
+            str(p_ok),
+            "--samples",
+            str(samples_ok),
+            "--require-device-dims",
+            "--fail-on-violation",
+            "--json",
+        )
+        self.assertEqual(res_ok.returncode, 0, res_ok.stdout + res_ok.stderr)
+        self.assertEqual(json.loads(res_ok.stdout)["status"], "pass")
+
+        # Sample event missing app_build and screen_class fails exit 2
+        samples_bad = self._write_text(
+            "samples_bad.jsonl",
+            json.dumps({"event": "hero_cta_click", "device_model": "iPad16,6", "os_version": "iPadOS 18.2"})
+            + "\n",
+        )
+        res_sbad = self._run(
+            "validate-schema",
+            "--schema",
+            str(p_ok),
+            "--samples",
+            str(samples_bad),
+            "--require-device-dims",
+            "--fail-on-violation",
+            "--json",
+        )
+        self.assertEqual(res_sbad.returncode, 2, res_sbad.stdout + res_sbad.stderr)
+        sdata = json.loads(res_sbad.stdout)
+        self.assertTrue(any(v["rule"] == "missing_sample_device_dim" for v in sdata["violations"]))
+
+    def test_check_timeout_lockout_detects_js_swift_py_and_allows_permanent_404(self) -> None:
+        src_bad = self.tmp_dir / "bad_timeout_src"
+        self._write_text(
+            "bad_timeout_src/client.ts",
+            """
+            export async function probeHost(url: string) {
+              try {
+                await fetch(url, { signal: AbortSignal.timeout(3000) });
+              } catch (err: any) {
+                if (err?.name === 'AbortError' || /timeout/i.test(err?.message)) {
+                  this.hostUnsupported = true;
+                }
+              }
+            }
+            """,
+        )
+        self._write_text(
+            "bad_timeout_src/Bridge.swift",
+            """
+            func sync() async {
+              do {
+                try await request()
+              } catch let err as URLError where err.code == .timedOut {
+                self.unsupported = true
+              }
+            }
+            """,
+        )
+        self._write_text(
+            "bad_timeout_src/worker.py",
+            """
+            def poll():
+                try:
+                    call_host()
+                except TimeoutError:
+                    host_unsupported = True
+            """,
+        )
+
+        # Standalone flag mode: --check-timeout-lockout <dir>
+        res_flag = self._run("--check-timeout-lockout", str(src_bad), "--fail-on-violation", "--json")
+        self.assertEqual(res_flag.returncode, 2, res_flag.stdout + res_flag.stderr)
+        d_flag = json.loads(res_flag.stdout)
+        self.assertEqual(d_flag["status"], "violation")
+        self.assertEqual(d_flag["summary"]["timeout_lockouts_count"], 3)
+        files_hit = {v["file"] for v in d_flag["violations"]}
+        self.assertEqual(files_hit, {"client.ts", "Bridge.swift", "worker.py"})
+
+        # Subcommand mode: check-timeout-lockout --src <dir>
+        res_sub = self._run("check-timeout-lockout", "--src", str(src_bad), "--fail-on-violation", "--json")
+        self.assertEqual(res_sub.returncode, 2, res_sub.stdout + res_sub.stderr)
+        self.assertEqual(json.loads(res_sub.stdout)["summary"]["timeout_lockouts_count"], 3)
+
+        # Clean code: retries on timeout, only sets hostUnsupported on explicit HTTP 404/501
+        src_good = self.tmp_dir / "good_timeout_src"
+        self._write_text(
+            "good_timeout_src/client.ts",
+            """
+            export async function probeHost(url: string) {
+              try {
+                await fetch(url);
+              } catch (err: any) {
+                if (err?.name === 'AbortError' || err?.code === 'ETIMEDOUT') {
+                  scheduleRetry();
+                  return;
+                }
+                if (err?.status === 404 || err?.status === 501) {
+                  this.hostUnsupported = true;
+                }
+              }
+            }
+            """,
+        )
+        res_good = self._run("--check-timeout-lockout", str(src_good), "--fail-on-violation", "--json")
+        self.assertEqual(res_good.returncode, 0, res_good.stdout + res_good.stderr)
+        self.assertEqual(json.loads(res_good.stdout)["status"], "pass")
+
+        # Security: traversal and symlink rejected fail-closed (exit 1)
+        res_trav = self._run("--check-timeout-lockout", "../bad_timeout_src", "--json")
+        self.assertEqual(res_trav.returncode, 1)
+        sym_dir = self.tmp_dir / "sym_src"
+        os.symlink(src_good, sym_dir)
+        res_sym = self._run("--check-timeout-lockout", str(sym_dir), "--json")
+        self.assertEqual(res_sym.returncode, 1)
+
+    def test_inprocess_device_dims_and_timeout_lockout_coverage(self) -> None:
+        schema = _valid_schema()
+        p_schema = self._write_json("s.json", schema)
+        p_src = self.tmp_dir / "parity_tl"
+        self._write_text(
+            "parity_tl/app.ts",
+            """
+            trackEvent('hero_cta_click');
+            trackEvent('checkout_complete');
+            fetch('/x').catch((err) => {
+              // broad catch latches unsupported without 404/501 check
+              setHostUnsupported(true);
+            });
+            """,
+        )
+        rep = MOD.check_parity(
+            schema,
+            p_schema,
+            str(p_src),
+            require_device_dims=True,
+            timeout_lockout_dir=str(p_src),
+        )
+        self.assertEqual(rep["status"], "violation")
+        self.assertEqual(rep["summary"]["device_dim_violations"], 2)
+        self.assertEqual(rep["summary"]["timeout_lockouts_count"], 1)
+
+        # In-process validate_schema_doc with --samples dict wrapper and edge errors
+        ok_schema = _valid_schema(common_meta_keys=["device_model", "os_version", "app_build", "screen_class"])
+        s_wrap = self._write_json(
+            "s_wrap.json",
+            {
+                "events": [
+                    {
+                        "name": "hero_cta_click",
+                        "context": {
+                            "device_model": "iPhone16,1",
+                            "os_version": "18.2",
+                            "app_build": 100,
+                            "screen_class": "compact",
+                        },
+                    }
+                ]
+            },
+        )
+        v_ok = MOD.validate_schema_doc(ok_schema, p_schema, require_device_dims=True, samples_path=str(s_wrap))
+        self.assertEqual(v_ok["status"], "pass")
+        self.assertEqual(v_ok["samples_checked"], 1)
+
+        # Empty/malformed samples fail closed
+        empty_s = self._write_text("empty.json", "   ")
+        with self.assertRaises(MOD.InputError):
+            MOD._load_sample_events(str(empty_s))
+        bad_jl = self._write_text("bad.jsonl", "{bad\n")
+        with self.assertRaises(MOD.InputError):
+            MOD._load_sample_events(str(bad_jl))
+        bad_arr = self._write_json("bad_arr.json", [123])
+        with self.assertRaises(MOD.InputError):
+            MOD._load_sample_events(str(bad_arr))
+
+        # Python safe permanent guard should not flag
+        py_safe = """
+def fetch():
+    try:
+        req()
+    except Exception as err:
+        # status 404 means endpoint permanently unsupported
+        if getattr(err, "status", 0) == 404:
+            host_unsupported = True
+"""
+        self.assertEqual(MOD._scan_timeout_lockouts_in_text("safe.py", py_safe, is_python=True), [])
 
 
 if __name__ == "__main__":
